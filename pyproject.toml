@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A stdio MCP server for Google Analytics with full coverage of the Admin and Data APIs."
 readme = "README.md"
 authors = [
-    { name = "Jinchao Liu", email = "jinchaoliu09@gmail.com" }
+    { name = "Jinchao Liu", email = "jclfrx@gmail.com" }
 ]
 requires-python = ">=3.14"
 license = "MIT"
