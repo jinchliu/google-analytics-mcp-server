@@ -8,8 +8,10 @@ Google Analytics Admin/Data APIs, documented as an alpha release.
 - [README.md](README.md): installation and capabilities; [CHANGELOG.md](CHANGELOG.md):
   changes and limitations; [tests/README.md](tests/README.md): test procedures and
   sanitized evidence. Keep public docs aligned with verified capabilities and limits.
-- Use a `codex/` branch for production code changes. Commit, push, tag, publish,
-  change MCP host configuration or mutate real Analytics data only on user instruction.
+- Branch off `main` for production code changes and name branches `<type>/<description>`
+  with a Conventional Commits type, e.g. `fix/tool-annotations` or `docs/readme`.
+- Commit, push, tag, publish, change MCP host configuration or mutate real Analytics
+  data only on user instruction.
 - Keep credentials and sensitive test data outside version control.
 - Use single-quoted Python strings, type hints and Google-style docstrings. Write
   comments and project docs in English.
