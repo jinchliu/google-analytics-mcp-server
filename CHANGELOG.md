@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Refreshed the bundled discovery snapshots: Admin API revision 20261215 and Data API
+  revision 20261216. No methods or default routes changed.
+
+### Fixed
+
+- Admin v1alpha `Audience` and `ExpandedDataSet` filters now accept `emptyFilter`.
+  Local validation previously rejected it because the older snapshots lacked the
+  field. Verified offline only; live eligibility is untested.
+
 ## 0.1.0
 
 Initial alpha release for local stdio MCP clients. Requires Python 3.14+.

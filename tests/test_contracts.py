@@ -148,6 +148,63 @@ def test_alpha_fields_require_exact_version(http):
     assert http.requests[-1].body['conversionSpec'] == body['conversionSpec']
 
 
+def test_audience_empty_filter_reaches_the_wire(http):
+    body = {
+        'displayName': 'Known city',
+        'description': 'Users with a populated city.',
+        'membershipDurationDays': 30,
+        'filterClauses': [
+            {
+                'clauseType': 'EXCLUDE',
+                'simpleFilter': {
+                    'scope': 'AUDIENCE_FILTER_SCOPE_ACROSS_ALL_SESSIONS',
+                    'filterExpression': {
+                        'andGroup': {
+                            'filterExpressions': [
+                                {
+                                    'orGroup': {
+                                        'filterExpressions': [
+                                            {
+                                                'dimensionOrMetricFilter': {
+                                                    'fieldName': 'city',
+                                                    'emptyFilter': {},
+                                                }
+                                            }
+                                        ]
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                },
+            }
+        ],
+    }
+    generic.ga_create('audiences', 'properties/123', body)
+    assert http.requests[-1].body == body
+
+
+def test_expanded_data_set_empty_filter_reaches_the_wire(http):
+    body = {
+        'displayName': 'Known country',
+        'dimensionNames': ['country'],
+        'metricNames': ['activeUsers'],
+        'dimensionFilterExpression': {
+            'andGroup': {
+                'filterExpressions': [
+                    {
+                        'notExpression': {
+                            'filter': {'fieldName': 'country', 'emptyFilter': {}}
+                        }
+                    }
+                ]
+            }
+        },
+    }
+    generic.ga_create('expandedDataSets', 'properties/123', body)
+    assert http.requests[-1].body == body
+
+
 @pytest.mark.parametrize(
     'entity,quota', [('accounts/123', False), ('properties/123', True)]
 )
