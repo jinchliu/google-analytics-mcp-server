@@ -24,6 +24,10 @@
   Not tested against the real API.
 - API errors about a field named `scope`, such as that of a custom dimension, no longer
   tell the user to log in again.
+- A write, chat message or job creation is no longer sent a second time when the
+  connection drops. Reproduced against a local server, not seen with Google.
+- A connection that drops in the middle of an answer gives the usual network error,
+  which warns that the outcome of a write may be unknown.
 
 ## 0.1.0
 

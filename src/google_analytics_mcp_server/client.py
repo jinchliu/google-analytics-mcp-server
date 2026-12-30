@@ -1,5 +1,6 @@
 """One authorized execution path with policy, serialization and bounded retries."""
 
+import http.client
 import json
 import random
 import threading
@@ -28,6 +29,40 @@ from google_analytics_mcp_server.catalog import Method
 
 _lock = threading.RLock()
 _services: dict[tuple[str, str], Any] = {}
+
+
+class _SendOnce(httplib2.HTTPSConnectionWithTimeout):  # type: ignore[misc]
+    """A connection that reports a missing answer instead of asking again.
+
+    httplib2 takes these two errors for a stale connection and sends the request
+    once more, whatever its method and httplib2.RETRIES.
+    """
+
+    def getresponse(self) -> Any:
+        try:
+            return super().getresponse()
+        except (http.client.BadStatusLine, http.client.ResponseNotReady) as error:
+            raise ConnectionError(str(error)) from error
+
+
+class _WriteTransport:
+    """Sends an API request at most once, on a connection of its own.
+
+    A kept connection may have gone stale, and without the resend a write on it
+    would fail for no reason. Token refreshes inside the wrapped transport keep
+    the resend, because they change nothing in Analytics.
+    """
+
+    def __init__(self, transport: Any) -> None:
+        self._transport = transport
+
+    def request(self, *args: Any, **kwargs: Any) -> Any:
+        self._transport.close()
+        try:
+            return self._transport.request(*args, connection_type=_SendOnce, **kwargs)
+        finally:
+            # Reads keep the resend, so they must not reuse this connection.
+            self._transport.close()
 
 
 def service(item: Method) -> Any:
@@ -119,7 +154,12 @@ def execute(
             ) from error
         except (TypeError, ValueError) as error:
             raise ToolError(f'{item.key}: {error}') from error
-        except (OSError, httplib2.HttpLib2Error, TransportError) as error:
+        except (
+            OSError,
+            http.client.HTTPException,
+            httplib2.HttpLib2Error,
+            TransportError,
+        ) as error:
             hint = (
                 ''
                 if policy.is_read(item)
@@ -177,10 +217,11 @@ def _retry_limit(error: HttpError, item: Method) -> int:
 
 
 def _send(request: Any, item: Method) -> dict[str, Any]:
+    transport = request.http if policy.is_read(item) else _WriteTransport(request.http)
     attempt = 0
     while True:
         try:
-            response = request.execute(num_retries=0)
+            response = request.execute(http=transport, num_retries=0)
             return response if isinstance(response, dict) else {'response': response}
         except HttpError as error:
             if attempt < _retry_limit(error, item):

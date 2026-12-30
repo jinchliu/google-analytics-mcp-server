@@ -45,6 +45,9 @@ class RecordingHttp:
     def queue(self, payload: Any = None, status: int = 200, **headers: str) -> None:
         self.responses.append((status, payload if payload is not None else {}, headers))
 
+    def close(self) -> None:
+        """Match httplib2.Http; there is no connection to close."""
+
     def request(self, uri, method='GET', body=None, headers=None, **kwargs):
         self.requests.append(
             Request(
