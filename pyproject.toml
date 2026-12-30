@@ -20,6 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "google-api-python-client>=2.200.0",
+    "google-auth-oauthlib>=1.6.0",
     "mcp>=2.2,<3",
 ]
 
@@ -62,7 +63,7 @@ files = ["src"]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
 markers = [
-    "live: opt-in Google API tests requiring ADC",
+    "live: opt-in Google API tests requiring Google credentials",
     "live_write: sandbox mutations requiring a dry-run plan and execution journal",
 ]
 
@@ -75,5 +76,11 @@ show_missing = true
 fail_under = 90
 
 [[tool.mypy.overrides]]
-module = ["googleapiclient.*", "google_auth_httplib2", "httplib2"]
+module = [
+    "google_auth_httplib2",
+    "google_auth_oauthlib.*",
+    "googleapiclient.*",
+    "httplib2",
+    "oauthlib.*",
+]
 ignore_missing_imports = true

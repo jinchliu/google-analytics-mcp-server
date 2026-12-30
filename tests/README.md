@@ -12,7 +12,7 @@ uv run pytest
 uv run pytest --cov=google_analytics_mcp_server --cov-report=term-missing
 ```
 
-The default run deselects live tests and blocks ADC resolution and network access.
+The default run deselects live tests and blocks ADC, saved logins and network access.
 Tests use the real discovery client with a recording HTTP fake. They cover native
 and raw routing, request schemas, all feature flags, guards, output, retries and
 sandbox recovery. Coverage includes branches and enforces a 90% combined threshold;
@@ -35,15 +35,16 @@ uv run --isolated --no-project --with dist/*.whl python -I scripts/check_wheel.p
 ```
 
 Run this after packaging changes. It checks imports, packaged schemas/examples,
-the console entry point and tool registration, with ADC/network blocked. Imports
+the console entry point and tool registration, with credentials/network blocked. Imports
 from the source checkout are rejected.
 
 ## Read-only live tests
 
-Use existing ADC with the required [OAuth scopes](../README.md#3-authorize-access)
-and permissions for an authorized test property. Tests do not log in or modify the
-ADC file. Supply a numeric property ID or `properties/PROPERTY_ID`, not a `G-...`
-measurement ID; `GA_MCP_TEST_PROPERTY` can replace `--property`.
+Use existing credentials with the required [OAuth scopes](../docs/authentication.md#scopes)
+and permissions for an authorized test property. They are found as in production: a
+saved login comes before gcloud's ADC file. Tests do not log in or modify either file.
+Supply a numeric property ID or `properties/PROPERTY_ID`, not a `G-...` measurement ID;
+`GA_MCP_TEST_PROPERTY` can replace `--property`.
 
 ```bash
 uv run pytest tests/e2e --live --property=YOUR_TEST_PROPERTY_ID
@@ -52,7 +53,7 @@ uv run pytest tests/e2e --live --property=YOUR_TEST_PROPERTY_ID
 This runs only read-only cases in strict read-only mode. It checks navigation,
 metadata, report types, access/history reads, errors, pagination, a narrowed token
 and a real MCP SDK stdio client. It consumes real API quota; live tests never run
-in CI. Missing pagination data, an unobserved page edge, unavailable user ADC or
+in CI. Missing pagination data, an unobserved page edge, unavailable user credentials or
 a token that Google does not narrow may produce explicit skips. API failures fail
 the run.
 
@@ -74,19 +75,19 @@ Use new output paths for each plan and journal, preserving earlier evidence.
 ### Property fixtures and jobs
 
 This workflow requires an existing audience and a direct Administrator binding
-for the supplied ADC principal. First capture a read-only inventory and generate
+for the supplied signed-in principal. First capture a read-only inventory and generate
 an offline preview:
 
 ```bash
 mkdir -p tmp
 uv run python -m tests.e2e.inventory \
-  --property=YOUR_TEST_PROPERTY_ID --principal=YOUR_ADC_EMAIL \
+  --property=YOUR_TEST_PROPERTY_ID --principal=YOUR_GOOGLE_EMAIL \
   --output=tmp/live-inventory.json
 uv run python -m tests.e2e.sandbox \
   --inventory=tmp/live-inventory.json --output=tmp/live-plan.json
 ```
 
-The preview exercises MCP tools and the discovery client with ADC/network blocked.
+The preview exercises MCP tools and the discovery client with credentials/network blocked.
 Names ending in `/0` are placeholders replaced by names returned from live creates.
 Review the target, payloads and retained jobs, then execute:
 
@@ -150,7 +151,7 @@ Select an account and its property. Capture both levels without changing access:
 ```bash
 uv run python -m tests.e2e.account_access \
   --account=YOUR_TEST_ACCOUNT_ID --property=YOUR_TEST_PROPERTY_ID \
-  --principal=YOUR_ADC_EMAIL --output=tmp/account-access-inventory.json
+  --principal=YOUR_GOOGLE_EMAIL --output=tmp/account-access-inventory.json
 ```
 
 For single/batch account updates preserving the original roles, generate and
@@ -167,7 +168,7 @@ uv run pytest tests/e2e/test_account_access.py \
   --sandbox-journal=tmp/account-access-unchanged-journal.json
 ```
 
-Full lifecycles require an approved test email different from the ADC operator,
+Full lifecycles require an approved test email different from the signed-in operator,
 with no existing direct binding at either level. Review the generated preview
 before running single/batch create, role replacement, delete and empty-role deletion:
 
@@ -224,6 +225,8 @@ success or publication. Detailed inventories and journals remain outside Git.
 | Evidence | Recorded result |
 |---|---|
 | Offline, 2026-10-06 | 3,965 passed; 39 live cases deselected; 91.36% combined statement/branch coverage. Ruff, formatting and strict mypy passed. |
+| Offline, 2026-12-29 | 4,013 passed; 39 live cases deselected; 92% combined statement/branch coverage. Ruff, formatting, strict mypy and the installed wheel check passed. |
+| Personal mode login, 2026-12-29 | Browser sign-in with the three default scopes and both API checks passed. Read-only live tests with the saved login: 22 passed, 3 skipped because the property had too few rows for offset and pivot paging. Chat scope, `--no-browser` and live writes were not tested with it. |
 | Selected live workflows, 2026-10-03 to 2026-10-06 | Reports, access/history, errors, pagination, all three job flows, temporary configuration and access lifecycles passed. Temporary fixtures were removed and original administrator roles preserved. |
 | Chat, 2026-10-06 | Consent verified; creation returned HTTP 500 without a session ID. Outcome unknown, continuation untested, request not replayed. |
 

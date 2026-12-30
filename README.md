@@ -14,8 +14,8 @@ control access in Google Analytics. 🚀
   and `json_full` available.
 - **Controlled writes.** Writable leaf patches, confirmation for sensitive
   operations and a strict read-only mode.
-- **Runs as you.** Your own OAuth client through Application Default Credentials
-  (ADC).
+- **Runs as you.** You sign in with your own Google account and OAuth client, with
+  no third party in between.
 
 Compared with [Google's official MCP](https://github.com/googleanalytics/google-analytics-mcp),
 this server adds configuration and access management, pivot/batch reports and async
@@ -40,86 +40,26 @@ for current limitations.
 
 ## 🔑 Setup
 
-You need a Google Cloud project and the
-[gcloud CLI](https://cloud.google.com/sdk/docs/install).
+You do this once, in a browser and a terminal.
 
-### 1. Enable the APIs
+### 1. Create a client in Personal mode
 
-Enable both APIs on the project that will carry the quota:
+Open Google's [Personal mode page](https://console.cloud.google.com/auth/overview/personal)
+with the Google account you use for Google Analytics. Select **Desktop app**, tick
+**Use this client for an AI-powered agent**, accept the terms and click **Continue**.
+Then click **Download JSON**. Google offers this download only once.
 
-```bash
-gcloud services enable analyticsadmin.googleapis.com analyticsdata.googleapis.com --project=YOUR_PROJECT
-```
+[Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode-onboarding)
+is Google's quick setup for your own use: only your account can use the client, and
+Google does not have to review it.
 
-### 2. Create an OAuth client
+### 2. Enable the APIs
 
-Create a **Desktop app** OAuth client in your Google Cloud project and download
-its JSON file. See [Manage OAuth Clients](https://support.google.com/cloud/answer/15549257).
+Open [the API page](https://console.cloud.google.com/flows/enableapi?apiid=analyticsadmin.googleapis.com,analyticsdata.googleapis.com),
+select the project that step 1 created (`personal-mode-app` by default), and enable the
+Google Analytics Admin and Data APIs.
 
-- If your OAuth app's user type is set to **External**, check its publishing
-  status before logging in.
-- With the Analytics scopes used here, refresh tokens issued for an **External**
-  app in **Testing** expire after seven days. For ongoing use, switch to
-  **In production**. See [Google's OAuth guidance](https://developers.google.com/identity/protocols/oauth2#expiration).
-
-### 3. Authorize access
-
-Log in with the scopes needed for your work. Remove the scopes you don't need.
-A limited grant produces an error when a tool requires an additional scope:
-
-```bash
-gcloud auth application-default login \
-  --client-id-file=YOUR_DESKTOP_CLIENT.json \
-  --scopes=https://www.googleapis.com/auth/analytics.readonly,\
-https://www.googleapis.com/auth/analytics.edit,\
-https://www.googleapis.com/auth/analytics.manage.users,\
-https://www.googleapis.com/auth/analytics.chatbot.read,\
-https://www.googleapis.com/auth/cloud-platform
-```
-
-| Scope | Unlocks |
-|---|---|
-| `analytics.readonly` | Most resource reads and reports |
-| `analytics.edit` | Configuration writes and change-history reads |
-| `analytics.manage.users` | Access-binding reads and writes |
-| `analytics.manage.users.readonly` | Access-binding reads with limited credentials |
-| `analytics.chatbot.read` | Optional [Analytics Chat](https://developers.google.com/analytics/devguides/reporting/data/v1/advisor-basics) |
-| `cloud-platform` | [Cloud quota-project setup](https://docs.cloud.google.com/docs/authentication/troubleshoot-adc) where required; grants no GA access |
-
-For limited read credentials, use:
-
-- `https://www.googleapis.com/auth/analytics.readonly`
-- `https://www.googleapis.com/auth/analytics.manage.users.readonly`
-
-Change-history reads still require `analytics.edit`.
-
-Already using [google-tag-manager-mcp](https://github.com/jinchliu/google-tag-manager-mcp)?
-If both servers read the same ADC file, include both sets in one login:
-
-```bash
-gcloud auth application-default login \
-  --client-id-file=YOUR_DESKTOP_CLIENT.json \
-  --scopes=https://www.googleapis.com/auth/analytics.readonly,\
-https://www.googleapis.com/auth/analytics.edit,\
-https://www.googleapis.com/auth/analytics.manage.users,\
-https://www.googleapis.com/auth/analytics.chatbot.read,\
-https://www.googleapis.com/auth/tagmanager.readonly,\
-https://www.googleapis.com/auth/tagmanager.edit.containers,\
-https://www.googleapis.com/auth/tagmanager.delete.containers,\
-https://www.googleapis.com/auth/tagmanager.edit.containerversions,\
-https://www.googleapis.com/auth/tagmanager.publish,\
-https://www.googleapis.com/auth/tagmanager.manage.users,\
-https://www.googleapis.com/auth/tagmanager.manage.accounts,\
-https://www.googleapis.com/auth/cloud-platform
-```
-
-Enable chat with `GA_MCP_ENABLE_CHAT=1` after authorization.
-See [Appendix A: Environment Variables](#appendix-a-environment-variables) for the full list.
-
-To use different identities or grants, set `GOOGLE_APPLICATION_CREDENTIALS` for
-each MCP process to its ADC credentials file.
-
-## 🔌 Connect an MCP client
+### 3. Install the server
 
 Install from PyPI with [uv](https://docs.astral.sh/uv/guides/tools/) (recommended) or pipx:
 
@@ -127,42 +67,60 @@ Install from PyPI with [uv](https://docs.astral.sh/uv/guides/tools/) (recommende
 uv tool install --python 3.14 google-analytics-mcp-server
 ```
 
-The client examples below pin an explicit quota project. The identity needs
-permission to consume services on it.
+If your terminal cannot find the command in step 4, run `uv tool update-shell` (or
+`pipx ensurepath`) and open a new terminal.
 
-The quota project is selected in this order:
+### 4. Sign in
 
-1. `GOOGLE_CLOUD_QUOTA_PROJECT` overrides credential configuration.
-2. Otherwise, a configured ADC `quota_project_id` is used.
-3. Without an explicit quota project, attribution depends on the credentials and
-   API, commonly the OAuth client's project.
+Use the file and the Google account from step 1:
+
+```bash
+google-analytics-mcp-server login ~/Downloads/client_secret_XXX.json
+```
+
+Your browser opens. Once the terminal shows how many Google Analytics accounts you can
+reach and that the Data API is ready, connect your MCP client.
+
+For read-only access, chat, several Google accounts, a team, a service account, gcloud
+or a client shared with google-tag-manager-mcp, see
+[Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md).
+
+## 🔌 Connect an MCP client
 
 ### Claude
 
 Claude Code:
 
 ```bash
-claude mcp add --scope user google-analytics-mcp-server \
-  -e GOOGLE_CLOUD_QUOTA_PROJECT=YOUR_PROJECT \
-  -- google-analytics-mcp-server
+claude mcp add --scope user google-analytics-mcp-server -- google-analytics-mcp-server
 ```
 
 Claude Desktop:
 
-Open **Settings > Developer > Edit Config** and add:
+1. Find the full path of the server:
 
-```json
-{
-  "mcpServers": {
-    "google-analytics-mcp-server": {
-      "command": "google-analytics-mcp-server",
-      "env": { "GOOGLE_CLOUD_QUOTA_PROJECT": "YOUR_PROJECT" }
-    }
-  }
-}
-```
+   ```bash
+   # macOS and Linux
+   which google-analytics-mcp-server
 
-If Claude Desktop cannot find the command, use its absolute path instead.
+   # Windows
+   where.exe google-analytics-mcp-server
+   ```
+
+2. Open **Settings > Developer > Edit Config** and add the server with that path. On
+   Windows, write each `\` in the path as `\\`.
+
+   ```json
+   {
+     "mcpServers": {
+       "google-analytics-mcp-server": {
+         "command": "/full/path/to/google-analytics-mcp-server"
+       }
+     }
+   }
+   ```
+
+3. Quit Claude Desktop and open it again.
 
 ### ChatGPT / Codex
 
@@ -172,10 +130,14 @@ In the desktop app, go to **Settings > MCP servers > Add server** and choose
 Or add the server with the Codex CLI:
 
 ```bash
-codex mcp add google-analytics-mcp-server \
-  --env GOOGLE_CLOUD_QUOTA_PROJECT=YOUR_PROJECT \
-  -- google-analytics-mcp-server
+codex mcp add google-analytics-mcp-server -- google-analytics-mcp-server
 ```
+
+### Other clients
+
+Add a local (stdio) server with the command `google-analytics-mcp-server` and no
+arguments. Many clients accept the JSON shown for Claude Desktop. If yours cannot find
+the command, use the full path.
 
 ### Try it out
 
@@ -195,6 +157,8 @@ After connecting the server, try asking your AI agent:
   their access. Removing all roles deletes that direct access assignment.
 - **Sensitive output.** Detailed results may include Measurement Protocol API
   secrets. Summary lists hide those values.
+- **Your login stays on your computer.** `login` saves it in your home folder,
+  readable by you alone.
 
 ## 🧪 Coverage and known limitations
 
@@ -207,6 +171,15 @@ Features depend on your Analytics permissions and property eligibility.
   remain unverified; see [known limitations](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/CHANGELOG.md#known-limitations).
 - **Outside scope:** Universal Analytics, Measurement Protocol event collection
   and BigQuery export queries.
+
+## 🔄 Update
+
+```bash
+uv tool upgrade google-analytics-mcp-server
+```
+
+Restart your MCP client afterwards. Existing gcloud credentials keep working; switching
+to `login` is optional.
 
 ## Development
 
@@ -226,11 +199,11 @@ MIT, see [LICENSE](https://github.com/jinchliu/google-analytics-mcp-server/blob/
 
 ## Appendix A: Environment Variables
 
+The defaults suit most people. To change one, set it in your client's MCP configuration,
+for example `"env": {"GA_MCP_READ_ONLY": "1"}` next to `"command"`.
+
 | Variable | Default | Effect |
 |---|---|---|
-| `GOOGLE_APPLICATION_CREDENTIALS` | unset | Standard ADC credentials file, before the gcloud ADC file |
-| `GOOGLE_CLOUD_QUOTA_PROJECT` | unset | Quota project override |
-| `GOOGLE_CLOUD_PROJECT` | unset | Optional project ID; avoids gcloud project lookup |
 | `GA_MCP_READ_ONLY` | `0` | Registers the 13 read tools and blocks mutations at execution |
 | `GA_MCP_ENABLE_CHAT` | `0` | Enables experimental chat outside read-only mode; requires its extra scope |
 | `GA_MCP_ENABLE_RAW_API` | `0` | Enables `ga_call_api` outside read-only mode |
@@ -240,4 +213,5 @@ MIT, see [LICENSE](https://github.com/jinchliu/google-analytics-mcp-server/blob/
 | `GA_MCP_HTTP_TIMEOUT` | `60` | Timeout in seconds per HTTP request |
 | `GA_MCP_LOG_LEVEL` | `INFO` | Log level; output goes to stderr |
 
-Flags accept `1`, `true` or `yes`. Restart after environment changes.
+Flags accept `1`, `true` or `yes`. Restart after environment changes. The variables for
+Google credentials are in [Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md#environment-variables).

@@ -16,7 +16,7 @@ from unittest.mock import patch
 async def check() -> None:
     """Check installed resources, entry points and offline tool registration."""
     import google_analytics_mcp_server as package
-    from google_analytics_mcp_server import catalog
+    from google_analytics_mcp_server import catalog, login
     from google_analytics_mcp_server.server import create_server
 
     source = Path(__file__).resolve().parents[1] / 'src'
@@ -43,12 +43,17 @@ async def check() -> None:
         entry.name == 'google-analytics-mcp-server' and entry.group == 'console_scripts'
         for entry in distribution.entry_points
     )
+    assert login.parse_scopes('all')  # Its OAuth dependency came with the wheel.
     print('Installed wheel: imports, discovery, examples, entry point and 26 tools OK.')
 
 
 if __name__ == '__main__':
     with (
         patch('google.auth.default', side_effect=AssertionError('ADC is forbidden')),
+        patch(
+            'google_analytics_mcp_server.auth.credentials',
+            side_effect=AssertionError('Credentials are forbidden'),
+        ),
         patch('httplib2.Http.request', side_effect=AssertionError('HTTP is forbidden')),
         patch(
             'socket.socket.connect', side_effect=AssertionError('Network is forbidden')

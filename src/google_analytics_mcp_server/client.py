@@ -26,12 +26,17 @@ from google_analytics_mcp_server import (
 from google_analytics_mcp_server.capabilities import TRANSPORT_OVERRIDES
 from google_analytics_mcp_server.catalog import Method
 
+# OAuth errors that another login with the same client cannot fix.
+UNUSABLE_CLIENT = {'deleted_client', 'disabled_client', 'invalid_client'}
+
 _lock = threading.RLock()
 _services: dict[tuple[str, str], Any] = {}
 
 
 def service(item: Method) -> Any:
     """Build the exact vendored service while holding the transport lock."""
+    if auth.changed():
+        _forget_credentials()
     key = (item.api, item.version)
     if key not in _services:
         transport = httplib2.Http(timeout=config.positive_int('HTTP_TIMEOUT', 60))
@@ -40,6 +45,25 @@ def service(item: Method) -> Any:
             http=AuthorizedHttp(auth.credentials(), http=transport),
         )
     return _services[key]
+
+
+def _forget_credentials() -> None:
+    """Drop the services and their credentials, so a new login needs no restart."""
+    with _lock:
+        _services.clear()
+        auth.forget()
+
+
+def _refresh_failure(error: RefreshError) -> str:
+    """Explain why Google issued no access token, and what helps."""
+    message = f'Google credentials could not refresh: {auth.reason(error)}.'
+    if error.retryable:
+        return f'{message} Retry in a minute; no new login is needed.'
+    # google-auth puts the OAuth error code first.
+    code = auth.reason(error).partition(':')[0]
+    hint = auth.renew_hint(new_client=code in UNUSABLE_CLIENT)
+    _forget_credentials()
+    return f'{message} {hint}'
 
 
 def execute(
@@ -64,7 +88,7 @@ def execute(
         )
     if set(wire_params) & TRANSPORT_OVERRIDES:
         raise ToolError(
-            'Authentication and upload transport overrides are not supported; configure ADC on the server.'
+            'Authentication and upload transport overrides are not supported; configure credentials on the server.'
         )
     if wire_params.get('alt', 'json') != 'json':
         raise ToolError('MCP responses require alt=json.')
@@ -105,9 +129,7 @@ def execute(
             )
             return _send(request, item)
         except RefreshError as error:
-            raise ToolError(
-                f'Google credentials could not refresh. {auth.setup_hint()}'
-            ) from error
+            raise ToolError(_refresh_failure(error)) from error
         except (TypeError, ValueError) as error:
             raise ToolError(f'{item.key}: {error}') from error
         except (OSError, httplib2.HttpLib2Error, TransportError) as error:
@@ -188,10 +210,25 @@ def _send(request: Any, item: Method) -> dict[str, Any]:
                 pass
             hints = ''
             lower = error.content.decode('utf-8', errors='replace').lower()
-            if 'scope' in lower:
-                hints = f' Required scopes: {item.spec.get("scopes", [])}. {auth.setup_hint()}'
+            # Match Google's wording, not just 'scope': custom dimensions have a scope
+            # too, and a bad one must not send the user to log in again.
+            if error.resp.status == 403 and (
+                'access_token_scope_insufficient' in lower
+                or 'insufficient authentication scopes' in lower
+            ):
+                needed = item.spec.get('scopes', [])
+                hints = (
+                    f' Required scopes (one of): {needed}. {auth.renew_hint(needed)}'
+                )
+                _forget_credentials()
             elif 'service_disabled' in lower or 'accessnotconfigured' in lower:
-                hints = f' Enable {catalog.SERVICES[item.api]}.googleapis.com on the project named in the error.'
+                # Google's message links to the right project, so add no link that
+                # leaves the choice of project to the user.
+                hints = (
+                    f' Enable {catalog.SERVICES[item.api]}.googleapis.com on the project named in the error.'
+                    ' No new login is needed.'
+                    ' With gcloud credentials, GOOGLE_CLOUD_QUOTA_PROJECT can name a project that has it enabled.'
+                )
             elif error.resp.status == 403:
                 hints = ' Check the account/property role and any Analytics 360 or preview eligibility.'
             elif error.resp.status == 400:
