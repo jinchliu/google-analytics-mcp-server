@@ -9,6 +9,7 @@
   after `GOOGLE_APPLICATION_CREDENTIALS` and before gcloud's ADC file, so existing setups
   keep working. It ignores `GOOGLE_CLOUD_QUOTA_PROJECT`. The chat scope and live writes
   were not tested with it.
+- Python 3.15 is supported and tested alongside 3.14.
 
 ### Changed
 

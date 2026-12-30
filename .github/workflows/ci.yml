@@ -17,13 +17,17 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.14', '3.15']
     steps:
       - uses: actions/checkout@v7
 
-      # uv reads .python-version; keep the version visible in the workflow too.
+      # This sets UV_PYTHON, which takes precedence over .python-version.
       - uses: astral-sh/setup-uv@v7
         with:
-          python-version: '3.14'
+          python-version: ${{ matrix.python-version }}
           enable-cache: true
 
       # Fail when uv.lock and pyproject.toml disagree.
