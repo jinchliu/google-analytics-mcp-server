@@ -81,7 +81,7 @@ an offline preview:
 ```bash
 mkdir -p tmp
 uv run python -m tests.e2e.inventory \
-  --property=YOUR_TEST_PROPERTY_ID --principal=YOUR_ADC_EMAIL \
+  --property=YOUR_TEST_PROPERTY_ID --principal=YOUR_GOOGLE_EMAIL \
   --output=tmp/live-inventory.json
 uv run python -m tests.e2e.sandbox \
   --inventory=tmp/live-inventory.json --output=tmp/live-plan.json
@@ -151,7 +151,7 @@ Select an account and its property. Capture both levels without changing access:
 ```bash
 uv run python -m tests.e2e.account_access \
   --account=YOUR_TEST_ACCOUNT_ID --property=YOUR_TEST_PROPERTY_ID \
-  --principal=YOUR_ADC_EMAIL --output=tmp/account-access-inventory.json
+  --principal=YOUR_GOOGLE_EMAIL --output=tmp/account-access-inventory.json
 ```
 
 For single/batch account updates preserving the original roles, generate and
@@ -225,6 +225,8 @@ success or publication. Detailed inventories and journals remain outside Git.
 | Evidence | Recorded result |
 |---|---|
 | Offline, 2026-10-06 | 3,965 passed; 39 live cases deselected; 91.36% combined statement/branch coverage. Ruff, formatting and strict mypy passed. |
+| Offline, 2026-12-29 | 4,013 passed; 39 live cases deselected; 92% combined statement/branch coverage. Ruff, formatting, strict mypy and the installed wheel check passed. |
+| Personal mode login, 2026-12-29 | Browser sign-in with the three default scopes and both API checks passed. Read-only live tests with the saved login: 22 passed, 3 skipped because the property had too few rows for offset and pivot paging. Chat scope, `--no-browser` and live writes were not tested with it. |
 | Selected live workflows, 2026-10-03 to 2026-10-06 | Reports, access/history, errors, pagination, all three job flows, temporary configuration and access lifecycles passed. Temporary fixtures were removed and original administrator roles preserved. |
 | Chat, 2026-10-06 | Consent verified; creation returned HTTP 500 without a session ID. Outcome unknown, continuation untested, request not replayed. |
 

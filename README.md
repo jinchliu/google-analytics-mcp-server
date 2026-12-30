@@ -67,6 +67,9 @@ Install from PyPI with [uv](https://docs.astral.sh/uv/guides/tools/) (recommende
 uv tool install --python 3.14 google-analytics-mcp-server
 ```
 
+If your terminal cannot find the command in step 4, run `uv tool update-shell` (or
+`pipx ensurepath`) and open a new terminal.
+
 ### 4. Sign in
 
 Use the file and the Google account from step 1:
@@ -94,19 +97,30 @@ claude mcp add --scope user google-analytics-mcp-server -- google-analytics-mcp-
 
 Claude Desktop:
 
-Open **Settings > Developer > Edit Config** and add:
+1. Find the full path of the server:
 
-```json
-{
-  "mcpServers": {
-    "google-analytics-mcp-server": {
-      "command": "google-analytics-mcp-server"
-    }
-  }
-}
-```
+   ```bash
+   # macOS and Linux
+   which google-analytics-mcp-server
 
-If Claude Desktop cannot find the command, use its absolute path instead.
+   # Windows
+   where.exe google-analytics-mcp-server
+   ```
+
+2. Open **Settings > Developer > Edit Config** and add the server with that path. On
+   Windows, write each `\` in the path as `\\`.
+
+   ```json
+   {
+     "mcpServers": {
+       "google-analytics-mcp-server": {
+         "command": "/full/path/to/google-analytics-mcp-server"
+       }
+     }
+   }
+   ```
+
+3. Quit Claude Desktop and open it again.
 
 ### ChatGPT / Codex
 
@@ -118,6 +132,12 @@ Or add the server with the Codex CLI:
 ```bash
 codex mcp add google-analytics-mcp-server -- google-analytics-mcp-server
 ```
+
+### Other clients
+
+Add a local (stdio) server with the command `google-analytics-mcp-server` and no
+arguments. Many clients accept the JSON shown for Claude Desktop. If yours cannot find
+the command, use the full path.
 
 ### Try it out
 
@@ -137,6 +157,8 @@ After connecting the server, try asking your AI agent:
   their access. Removing all roles deletes that direct access assignment.
 - **Sensitive output.** Detailed results may include Measurement Protocol API
   secrets. Summary lists hide those values.
+- **Your login stays on your computer.** `login` saves it in your home folder,
+  readable by you alone.
 
 ## 🧪 Coverage and known limitations
 
@@ -149,6 +171,15 @@ Features depend on your Analytics permissions and property eligibility.
   remain unverified; see [known limitations](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/CHANGELOG.md#known-limitations).
 - **Outside scope:** Universal Analytics, Measurement Protocol event collection
   and BigQuery export queries.
+
+## 🔄 Update
+
+```bash
+uv tool upgrade google-analytics-mcp-server
+```
+
+Restart your MCP client afterwards. Existing gcloud credentials keep working; switching
+to `login` is optional.
 
 ## Development
 
@@ -167,6 +198,9 @@ checks and opt-in live tests.
 MIT, see [LICENSE](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/LICENSE).
 
 ## Appendix A: Environment Variables
+
+The defaults suit most people. To change one, set it in your client's MCP configuration,
+for example `"env": {"GA_MCP_READ_ONLY": "1"}` next to `"command"`.
 
 | Variable | Default | Effect |
 |---|---|---|

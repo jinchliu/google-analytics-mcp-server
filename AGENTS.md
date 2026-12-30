@@ -13,6 +13,8 @@ Python 3.14+, uv, google-api-python-client and MCP SDK 2.x.
 - Keep [README.md](README.md), [docs/authentication.md](docs/authentication.md),
   [CHANGELOG.md](CHANGELOG.md) and [tests/README.md](tests/README.md) aligned with
   verified capabilities and limits.
+- `README.md` is also the PyPI page: keep it to benefits and steps, with absolute links.
+  Sign-in details go in `docs/authentication.md`.
 - Write comments and project docs in English; use Google-style docstrings.
 
 ## Commands
