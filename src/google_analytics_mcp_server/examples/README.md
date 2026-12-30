@@ -11,5 +11,4 @@ eligibility or execute operations. Writes still require the applicable tool poli
 These examples were authored against the bundled discovery snapshots. The offline
 suite recursively validates each example against every declared API version in
 [`tests/test_examples.py`](../../../tests/test_examples.py). Live API behavior and
-eligibility are verified separately for selected workflows; see the
-[test guide](../../../tests/README.md).
+eligibility are verified separately for selected workflows.

@@ -1,4 +1,19 @@
-"""Preview fixed sandbox operations offline and journal opt-in live execution."""
+r"""Preview fixed sandbox operations offline and journal opt-in live execution.
+
+The cases cover temporary streams, an event rule, property-binding updates that keep
+the original roles, and the three job flows. The jobs stay, because the API cannot
+delete them. Take the inventory first, write the preview, review it, then run it:
+
+  uv run python -m tests.e2e.sandbox --inventory=tmp/live-inventory.json \
+    --output=tmp/live-plan.json
+  uv run pytest tests/e2e/test_sandbox.py --live --live-write \
+    --property=PROPERTY_ID --sandbox-plan=tmp/live-plan.json \
+    --sandbox-journal=tmp/live-journal.json
+
+Names ending in /0 in a preview are replaced by the names that live creates return.
+The journal records each request before it is sent. Never replay a started case; look
+up its outcome in the journal, and use new paths for the next plan and journal.
+"""
 
 import argparse
 import asyncio
@@ -386,7 +401,9 @@ class Sandbox:
 
 def main() -> None:
     """Create a reviewable dry run from an explicit read-only inventory file."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument('--inventory', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()

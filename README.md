@@ -154,7 +154,6 @@ Restart your MCP client afterwards. Existing gcloud credentials keep working; sw
 
 - [ARCHITECTURE.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/ARCHITECTURE.md): how the server works, its design decisions and the file map.
 - [AGENTS.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/AGENTS.md): the commands and conventions for changing the code.
-- [tests/README.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/tests/README.md): the offline tests, the opt-in live tests and their recorded results.
 
 ## License
 

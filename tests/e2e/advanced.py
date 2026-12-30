@@ -1,4 +1,17 @@
-"""Fixed additional sandbox operations for standard-property alpha features."""
+r"""Fixed additional sandbox operations for standard-property alpha features.
+
+The cases create, update and delete temporary annotations and calculated metrics. Take
+the inventory first, write the preview, review it, then run it:
+
+  uv run python -m tests.e2e.advanced --inventory=tmp/live-inventory.json \
+    --output=tmp/advanced-plan.json
+  uv run pytest tests/e2e/test_advanced.py -k additional_alpha_resource_lifecycle \
+    --live --live-write --property=PROPERTY_ID \
+    --sandbox-plan=tmp/advanced-plan.json --sandbox-journal=tmp/advanced-journal.json
+
+Chat needs its own approval, the analytics.chatbot.read scope, a new plan and journal,
+and -k chat. Its sessions cannot be deleted.
+"""
 
 import argparse
 import asyncio
@@ -101,7 +114,9 @@ def build_advanced_plan(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument('--inventory', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
