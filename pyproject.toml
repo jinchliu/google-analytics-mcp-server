@@ -1,6 +1,6 @@
 [project]
 name = "google-analytics-mcp-server"
-version = "0.1.0"
+version = "0.2.0"
 description = "A stdio MCP server for Google Analytics with full coverage of the Admin and Data APIs."
 readme = "README.md"
 authors = [
