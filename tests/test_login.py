@@ -200,6 +200,24 @@ def test_signing_in_again_does_not_change_the_scopes(
     assert 'same scopes as last time' in capsys.readouterr().out
 
 
+@pytest.mark.parametrize('other_login_between', [False, True])
+def test_passing_the_same_client_again_does_not_widen_the_scopes(
+    google, http, run, client_file, tmp_path, capsys, other_login_between
+):
+    run(str(client_file), '--scopes', READONLY)
+    if other_login_between:
+        other = tmp_path / 'other.json'
+        other.write_text(json.dumps({'installed': OTHER_CLIENT}))
+        run(str(other))
+        assert google.consent['scope'].split() == list(auth.DEFAULT_LOGIN_SCOPES)
+    capsys.readouterr()
+    # Google's JSON lists no scopes, so they have to come from the last login.
+    run(str(client_file))
+    assert google.consent['client_id'] == CLIENT['client_id']
+    assert google.consent['scope'] == auth.PREFIX + READONLY
+    assert 'same scopes as last time: analytics.readonly' in capsys.readouterr().out
+
+
 def test_another_client_does_not_lose_the_previous_one(
     google, http, run, client_file, login_file, capsys
 ):

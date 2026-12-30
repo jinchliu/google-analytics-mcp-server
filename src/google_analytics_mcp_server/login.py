@@ -52,6 +52,30 @@ def parse_scopes(text: str) -> list[str]:
     return scopes
 
 
+def _kept_client(client_id: str) -> Path:
+    """Where ``keep_replaced_client`` keeps a client."""
+    name = client_id.removesuffix('.apps.googleusercontent.com')
+    return auth.CREDENTIALS_FILE.with_name(f'client-{name}.json')
+
+
+def _analytics_scopes(client: dict[str, Any]) -> list[str]:
+    saved = client.get('scopes', ())
+    return [scope for scope in auth.LOGIN_SCOPES if scope in saved]
+
+
+def _last_scopes(client_id: str) -> list[str]:
+    """Find the scopes of the last login with a client, or none if it is new."""
+    for path in (auth.CREDENTIALS_FILE, _kept_client(client_id)):
+        try:
+            content = json.loads(path.read_text(encoding='utf-8'))
+            client = content.get('installed', content)
+            if client['client_id'] == client_id:
+                return _analytics_scopes(client)
+        except OSError, ValueError, KeyError, TypeError, AttributeError:
+            continue
+    return []
+
+
 def read_client(path: Path | None) -> tuple[str, str, list[str]]:
     """Read the OAuth client from ``path`` or the last login.
 
@@ -60,8 +84,9 @@ def read_client(path: Path | None) -> tuple[str, str, list[str]]:
     only copy left. Only the client is taken from it, never the refresh token.
 
     Returns:
-        The client's id, its secret and the scopes to ask for by default: those of
-        the last login with it, or the default ones if it has none for Analytics.
+        The client's id, its secret and the scopes to ask for by default: those in
+        ``path``, else those of the last login with the client, else the default
+        ones. The JSON from Google lists no scopes.
     """
     if path is not None:
         # Not every shell expands ~, and an agent may start this without one.
@@ -76,8 +101,7 @@ def read_client(path: Path | None) -> tuple[str, str, list[str]]:
         saved = path is None or content.get('type') == 'authorized_user'
         found = content if saved else content['installed']
         client_id, client_secret = found['client_id'], found['client_secret']
-        last_scopes = found.get('scopes', ())
-        scopes = [scope for scope in auth.LOGIN_SCOPES if scope in last_scopes]
+        scopes = _analytics_scopes(found) or _last_scopes(client_id)
         return client_id, client_secret, scopes or list(auth.DEFAULT_LOGIN_SCOPES)
     except OSError as error:
         _fail(f'cannot read {source}: {error.strerror}')
@@ -171,8 +195,7 @@ def keep_replaced_client(new_client_id: str) -> Path | None:
         return None
     if kept['client_id'] == new_client_id:
         return None
-    name = kept['client_id'].removesuffix('.apps.googleusercontent.com')
-    path = auth.CREDENTIALS_FILE.with_name(f'client-{name}.json')
+    path = _kept_client(kept['client_id'])
     save(path, {'installed': kept})
     return path
 
