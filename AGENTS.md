@@ -20,9 +20,14 @@ uv run python scripts/update_discovery.py --check
 
 # Sign in, once, for calls to the real API
 uv run google-analytics-mcp-server login path/to/client_secret_XXX.json
-```
 
-After packaging changes, also run the [installed wheel check](tests/README.md#installed-wheel).
+# Read-only tests against the real API
+uv run pytest tests/e2e --live --property=PROPERTY_ID
+
+# After packaging changes: check the installed wheel, offline
+uv build --clear
+uv run --isolated --no-project --with dist/*.whl python -I scripts/check_wheel.py
+```
 
 ## Conventions
 
@@ -35,7 +40,7 @@ After packaging changes, also run the [installed wheel check](tests/README.md#in
 ## Real data
 
 - Publish, change MCP host configuration or mutate real Analytics data only on user instruction.
-- Live tests require explicit authorization of targets, principals, operations and retained grants. Follow [tests/README.md](tests/README.md#sandbox-writes), and never replay a started sandbox case.
+- Live tests require explicit authorization of targets, principals, operations and retained grants. For tests that write, follow the steps in `uv run python -m tests.e2e.sandbox --help`, or the same for `advanced`, `access` and `account_access`. Never replay a started sandbox case.
 
 ## Gotchas
 

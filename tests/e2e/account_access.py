@@ -1,4 +1,27 @@
-"""Preview and journal account/property access tests preserving administrators."""
+r"""Preview and journal account/property access tests preserving administrators.
+
+Take the inventory, write the preview, review it, then run it:
+
+  mkdir -p tmp
+  uv run python -m tests.e2e.account_access --account=ACCOUNT_ID \
+    --property=PROPERTY_ID --principal=YOUR_GOOGLE_EMAIL \
+    --output=tmp/account-access-inventory.json
+  uv run python -m tests.e2e.account_access \
+    --inventory=tmp/account-access-inventory.json --output=tmp/account-access-plan.json
+  uv run pytest tests/e2e/test_account_access.py -k updates_preserve_original_roles \
+    --live --live-write --account=ACCOUNT_ID --property=PROPERTY_ID \
+    --sandbox-plan=tmp/account-access-plan.json \
+    --sandbox-journal=tmp/account-access-journal.json
+
+Other cases need a new plan and journal:
+
+- -k temporary_access_lifecycle gives a test user access and removes it. Add
+  --test-user=APPROVED_EMAIL to the preview: not the signed-in user, and without a
+  direct binding on the account or the property.
+- -k 'temporary_access_lifecycle or retain_viewer_for_user_review' --maxfail=1 then
+  leaves the test user one Viewer grant on each. Also add --retain-for-review to the
+  preview, only when keeping that access is explicitly approved.
+"""
 
 import argparse
 import asyncio
@@ -424,7 +447,9 @@ async def inventory(account: str, property_name: str, principal: str) -> dict[st
 
 def main() -> None:
     """Read an access inventory or generate its fixed offline request preview."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--inventory', type=Path)
     source.add_argument('--account', help='Read-only inventory account ID or name.')

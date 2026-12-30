@@ -1,4 +1,16 @@
-"""Explicitly approved lifecycle of the current user's property access binding."""
+r"""Explicitly approved lifecycle of the current user's property access binding.
+
+This removes and replaces the direct property binding of the signed-in user, then
+restores its original roles. It needs approval of the principal, the property and the
+restoration, and Administrator access to the account, which stays unchanged. Take the
+inventory first, write the preview, review it, then run it:
+
+  uv run python -m tests.e2e.access --inventory=tmp/live-inventory.json \
+    --output=tmp/access-plan.json
+  uv run pytest tests/e2e/test_access_lifecycle.py --live --live-write \
+    --property=PROPERTY_ID --sandbox-plan=tmp/access-plan.json \
+    --sandbox-journal=tmp/access-journal.json
+"""
 
 import argparse
 import asyncio
@@ -76,7 +88,9 @@ def build_access_plan(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument('--inventory', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()

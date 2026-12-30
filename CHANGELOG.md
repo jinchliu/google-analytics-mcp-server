@@ -50,7 +50,7 @@ Initial alpha release for local stdio MCP clients. Requires Python 3.14+.
 Local static checks, offline tests, packaging checks and selected live workflows
 passed through 2026-10-06. API coverage describes routing and request schemas;
 live eligibility is verified only for selected workflows. Local results do not
-establish hosted CI success or publication. See [tests/README.md](tests/README.md).
+establish hosted CI success or publication.
 
 Selected account/property access lifecycles passed for single and batch create,
 role replacement, delete and empty-role deletion, preserving existing administrators.

@@ -1,4 +1,12 @@
-"""Read the sandbox target and exact administrator binding without exposing ADC."""
+r"""Read the sandbox target and exact administrator binding without exposing ADC.
+
+This is the first step of the sandbox, advanced and access tests. The property needs
+an audience, and the principal a direct Administrator binding on it:
+
+  mkdir -p tmp
+  uv run python -m tests.e2e.inventory --property=PROPERTY_ID \
+    --principal=YOUR_GOOGLE_EMAIL --output=tmp/live-inventory.json
+"""
 
 import argparse
 import asyncio
@@ -66,7 +74,9 @@ async def inventory(property_name: str, principal: str) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument('--property', required=True)
     parser.add_argument('--principal', required=True)
     parser.add_argument('--output', type=Path, required=True)

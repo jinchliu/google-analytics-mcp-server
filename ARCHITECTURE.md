@@ -1,6 +1,6 @@
 # Architecture
 
-How the server works and the decisions behind it. The commands and conventions for changing the code are in [AGENTS.md](AGENTS.md), the ways to sign in are in [docs/authentication.md](docs/authentication.md), and the live tests and their recorded results are in [tests/README.md](tests/README.md).
+How the server works and the decisions behind it. The commands and conventions for changing the code are in [AGENTS.md](AGENTS.md), and the ways to sign in are in [docs/authentication.md](docs/authentication.md).
 
 ## Overview
 
@@ -37,7 +37,7 @@ tests/
 ├── helpers.py       # RecordingHttp (HTTP fake under the real client), FakeClock
 ├── test_coverage.py # sends every endpoint through its own tool and ga_call_api
 ├── test_protocol.py # tool counts, annotations, 2 KB limits, a real stdio session
-└── e2e/             # opt-in live tests, see tests/README.md
+└── e2e/             # opt-in live tests; the scripts that write explain their steps with --help
 docs/
 └── authentication.md # how signing in works, scopes, service accounts, gcloud
 ```
@@ -147,4 +147,4 @@ The server itself never opens a browser. An expired login becomes an error that 
 
 ## Known limits
 
-- **Not verified live:** successful chat sessions, Analytics 360 features and account provisioning. [tests/README.md](tests/README.md#recorded-verification) lists what was.
+- **Not verified live:** successful chat sessions, Analytics 360 features, account provisioning, used-up quotas, and batch access changes for several users.
