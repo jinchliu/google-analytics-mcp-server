@@ -27,7 +27,7 @@ You do this once. It takes four steps.
 3. **Install the server** with [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended) or pipx:
 
    ```bash
-   uv tool install --python 3.14 google-analytics-mcp-server
+   uv tool install google-analytics-mcp-server
    ```
 
    If your terminal cannot find the command in step 4, run `uv tool update-shell` (or `pipx ensurepath`) and open a new terminal.
