@@ -1,4 +1,4 @@
-"""Offline by default: forbid ADC and network access, keep live tests opt-in."""
+"""Offline by default: forbid credentials and network, keep live tests opt-in."""
 
 import json
 import os
@@ -18,7 +18,7 @@ def pytest_addoption(parser):
     parser.addoption(
         '--live',
         action='store_true',
-        help='Run explicitly selected read-only Google API tests with ADC.',
+        help='Run explicitly selected read-only Google API tests.',
     )
     parser.addoption(
         '--property',
@@ -49,8 +49,14 @@ def pytest_collection_modifyitems(config, items):
     config.hook.pytest_deselected(items=deselected)
 
 
+@pytest.fixture(scope='session')
+def no_login(tmp_path_factory):
+    """A path without a saved login; the developer's own must stay unread."""
+    return tmp_path_factory.mktemp('no-login') / 'credentials.json'
+
+
 @pytest.fixture(autouse=True)
-def isolated_process(monkeypatch, request):
+def isolated_process(monkeypatch, request, no_login):
     for key in tuple(os.environ):
         if key.startswith('GA_MCP_'):
             monkeypatch.delenv(key)
@@ -65,6 +71,10 @@ def isolated_process(monkeypatch, request):
 
     def forbidden(*args, **kwargs):
         raise AssertionError('Offline tests must not load ADC or access the network.')
+
+    # A saved login never reaches google.auth.default, so it needs its own barrier.
+    monkeypatch.setattr(auth, 'CREDENTIALS_FILE', no_login)
+    monkeypatch.delenv('GOOGLE_APPLICATION_CREDENTIALS', raising=False)
 
     monkeypatch.setattr(google.auth, 'default', forbidden)
     monkeypatch.setattr(httplib2.Http, 'request', forbidden)
@@ -83,6 +93,14 @@ def http(monkeypatch):
             )
     monkeypatch.setattr(client, '_services', services)
     return transport
+
+
+@pytest.fixture
+def login_file(monkeypatch, tmp_path):
+    """Where a test may save a login."""
+    path = tmp_path / 'config' / 'credentials.json'
+    monkeypatch.setattr(auth, 'CREDENTIALS_FILE', path)
+    return path
 
 
 @pytest.fixture

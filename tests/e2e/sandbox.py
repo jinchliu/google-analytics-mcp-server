@@ -15,13 +15,12 @@ from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
 
-import google.auth
 import httplib2
 from googleapiclient.discovery import build_from_document
 from tests.e2e.helpers import call
 from tests.helpers import RecordingHttp
 
-from google_analytics_mcp_server import catalog, client
+from google_analytics_mcp_server import auth, catalog, client
 from google_analytics_mcp_server.server import create_server
 
 
@@ -221,8 +220,9 @@ async def dry_run(plan: dict[str, Any]) -> dict[str, Any]:
     requests = []
     with (
         patch.object(client, '_services', services),
+        # The one door to ADC and to a saved login alike.
         patch.object(
-            google.auth, 'default', side_effect=AssertionError('ADC forbidden')
+            auth, 'credentials', side_effect=AssertionError('Credentials forbidden')
         ),
         patch.object(
             httplib2.Http, 'request', side_effect=AssertionError('Network forbidden')

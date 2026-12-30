@@ -4,7 +4,7 @@ import pytest
 from google.auth.exceptions import RefreshError
 from mcp.server.mcpserver.exceptions import ToolError
 
-from google_analytics_mcp_server import catalog, client
+from google_analytics_mcp_server import auth, catalog, client
 from tests.helpers import wire_input
 
 
@@ -96,9 +96,14 @@ def test_large_retry_after_returns_error_instead_of_blocking(http, clock):
 @pytest.mark.parametrize(
     'status,message,hint',
     [
-        (403, 'insufficient scope', 'Required scopes'),
+        (
+            403,
+            'Request had insufficient authentication scopes.',
+            '(?s)Required scopes .*gcloud auth application-default login',
+        ),
         (403, 'SERVICE_DISABLED', 'Enable analyticsadmin'),
         (403, 'permission denied', 'role'),
+        (403, 'No permission to change the scope of a custom dimension.', 'role'),
         (400, 'bad metric', 'ga_get_metadata'),
         (404, 'missing target', 'ga_list'),
         (429, 'unknown quota', 'not necessarily at a whole-hour'),
@@ -108,6 +113,43 @@ def test_actionable_errors(status, message, hint, http):
     http.queue({'error': {'message': message}}, status)
     with pytest.raises(ToolError, match=hint):
         client.execute(catalog.method('admin', 'accounts.list'))
+
+
+def test_a_field_named_scope_does_not_ask_for_a_new_login(http):
+    item = catalog.method('admin', 'properties.customDimensions.create')
+    message = 'Invalid value for field custom_dimension.scope.'
+    http.queue({'error': {'message': message}}, 400)
+    with pytest.raises(ToolError) as raised:
+        client.execute(item, *wire_input(item))
+    assert 'login' not in str(raised.value)
+    assert client._services
+
+
+@pytest.mark.parametrize(
+    'response',
+    [
+        RefreshError('expired'),
+        (
+            403,
+            {'error': {'details': [{'reason': 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'}]}},
+            {},
+        ),
+    ],
+)
+def test_unusable_credentials_are_dropped_without_a_replay(
+    response, http, login_file, monkeypatch
+):
+    monkeypatch.setattr(auth, '_credentials', object())
+    login_file.parent.mkdir()
+    login_file.write_text('{}')
+    http.responses.append(response)
+    item = catalog.method('admin', 'properties.create')
+    with pytest.raises(ToolError, match=auth.LOGIN_COMMAND):
+        client.execute(item, {}, {'parent': 'accounts/123'})
+    # The next call reads the credentials again, so a new login needs no restart.
+    assert auth._credentials is None
+    assert client._services == {}
+    assert len(http.requests) == 1
 
 
 @pytest.mark.parametrize(
@@ -154,7 +196,6 @@ def test_lazy_services_are_cached_per_api_version(monkeypatch):
 
     from google.auth.credentials import AnonymousCredentials
 
-    from google_analytics_mcp_server import auth
     from tests.helpers import RecordingHttp
 
     credentials = Mock(return_value=AnonymousCredentials())

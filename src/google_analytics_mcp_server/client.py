@@ -42,6 +42,13 @@ def service(item: Method) -> Any:
     return _services[key]
 
 
+def _forget_credentials() -> None:
+    """Drop the services and their credentials, so a new login needs no restart."""
+    with _lock:
+        _services.clear()
+        auth.forget()
+
+
 def execute(
     item: Method,
     params: dict[str, Any] | None = None,
@@ -64,7 +71,7 @@ def execute(
         )
     if set(wire_params) & TRANSPORT_OVERRIDES:
         raise ToolError(
-            'Authentication and upload transport overrides are not supported; configure ADC on the server.'
+            'Authentication and upload transport overrides are not supported; configure credentials on the server.'
         )
     if wire_params.get('alt', 'json') != 'json':
         raise ToolError('MCP responses require alt=json.')
@@ -105,8 +112,10 @@ def execute(
             )
             return _send(request, item)
         except RefreshError as error:
+            hint = auth.renew_hint()
+            _forget_credentials()
             raise ToolError(
-                f'Google credentials could not refresh. {auth.setup_hint()}'
+                f'Google credentials could not refresh (expired or revoked). {hint}'
             ) from error
         except (TypeError, ValueError) as error:
             raise ToolError(f'{item.key}: {error}') from error
@@ -188,10 +197,25 @@ def _send(request: Any, item: Method) -> dict[str, Any]:
                 pass
             hints = ''
             lower = error.content.decode('utf-8', errors='replace').lower()
-            if 'scope' in lower:
-                hints = f' Required scopes: {item.spec.get("scopes", [])}. {auth.setup_hint()}'
+            # Match Google's wording, not just 'scope': custom dimensions have a scope
+            # too, and a bad one must not send the user to log in again.
+            if error.resp.status == 403 and (
+                'access_token_scope_insufficient' in lower
+                or 'insufficient authentication scopes' in lower
+            ):
+                needed = item.spec.get('scopes', [])
+                hints = (
+                    f' Required scopes (one of): {needed}. {auth.renew_hint(needed)}'
+                )
+                _forget_credentials()
             elif 'service_disabled' in lower or 'accessnotconfigured' in lower:
-                hints = f' Enable {catalog.SERVICES[item.api]}.googleapis.com on the project named in the error.'
+                # Google's message links to the right project, so add no link that
+                # leaves the choice of project to the user.
+                hints = (
+                    f' Enable {catalog.SERVICES[item.api]}.googleapis.com on the project named in the error.'
+                    ' No new login is needed.'
+                    ' With gcloud credentials, GOOGLE_CLOUD_QUOTA_PROJECT can name a project that has it enabled.'
+                )
             elif error.resp.status == 403:
                 hints = ' Check the account/property role and any Analytics 360 or preview eligibility.'
             elif error.resp.status == 400:

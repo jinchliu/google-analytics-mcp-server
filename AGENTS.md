@@ -10,8 +10,9 @@ Python 3.14+, uv, google-api-python-client and MCP SDK 2.x.
 - Commit, push, tag, publish, change MCP host configuration or mutate real Analytics
   data only on user instruction. Dry-run production scripts first.
 - Keep credentials and sensitive test data outside version control.
-- Keep [README.md](README.md), [CHANGELOG.md](CHANGELOG.md) and
-  [tests/README.md](tests/README.md) aligned with verified capabilities and limits.
+- Keep [README.md](README.md), [docs/authentication.md](docs/authentication.md),
+  [CHANGELOG.md](CHANGELOG.md) and [tests/README.md](tests/README.md) aligned with
+  verified capabilities and limits.
 - Write comments and project docs in English; use Google-style docstrings.
 
 ## Commands
@@ -23,6 +24,7 @@ uv run ruff format --check
 uv run mypy
 uv run pytest
 uv run python scripts/update_discovery.py --check  # --write refreshes snapshots/hashes
+uv run google-analytics-mcp-server login path/to/client.json  # once, for live calls
 ```
 
 After packaging changes, also run the [installed wheel check](tests/README.md#installed-wheel).
@@ -43,8 +45,13 @@ After packaging changes, also run the [installed wheel check](tests/README.md#in
   restrictions separately from method ownership.
 - Retain mutation completion state and identifiers even if output is large or
   formatting fails.
-- Keep startup, tool listing and schema help offline and independent of ADC.
-- Reserve server stdout for MCP messages; send diagnostics to stderr.
+- Keep startup, tool listing and schema help offline and independent of credentials.
+- Reserve server stdout for MCP messages; send diagnostics to stderr. Only the `login`
+  command prints to stdout, opens a browser or writes credentials.
+- Credentials come from `GOOGLE_APPLICATION_CREDENTIALS`, then the saved login, then
+  gcloud's ADC. Ship no OAuth client. Offline tests and dry runs must block
+  `auth.credentials`, because a saved login bypasses `google.auth.default`.
+- Signing in again must not widen the saved scopes or lose the previous client.
 
 ## Verification
 

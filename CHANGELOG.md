@@ -2,8 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- `google-analytics-mcp-server login` signs in with your own OAuth client, such as one
+  from Google's Personal mode, so setup no longer needs gcloud. The saved login comes
+  after `GOOGLE_APPLICATION_CREDENTIALS` and before gcloud's ADC file, so existing setups
+  keep working. It ignores `GOOGLE_CLOUD_QUOTA_PROJECT`. A Personal mode sign-in with the
+  three default scopes and the read-only live tests passed on 2026-12-29; the chat scope
+  and live writes were not tested with it.
+
 ### Changed
 
+- Expired credentials and missing scopes name the command that fixes them, and a new
+  login is picked up without restarting the server.
+- The command line rejects unknown arguments, which it used to ignore.
 - Refreshed the bundled discovery snapshots: Admin API revision 20261215 and Data API
   revision 20261216. No methods or default routes changed.
 
@@ -12,6 +24,8 @@
 - Admin v1alpha `Audience` and `ExpandedDataSet` filters now accept `emptyFilter`.
   Local validation previously rejected it because the older snapshots lacked the
   field. Verified offline only; live eligibility is untested.
+- API errors about a field named `scope`, such as that of a custom dimension, no longer
+  tell the user to log in again.
 
 ## 0.1.0
 

@@ -11,7 +11,7 @@ import pytest
 
 
 def login_blocks():
-    text = Path('README.md').read_text()
+    text = Path('docs/authentication.md').read_text()
     for match in re.finditer(
         r'^([ ]*)```bash\n(.*?)^\1```', text, re.MULTILINE | re.DOTALL
     ):

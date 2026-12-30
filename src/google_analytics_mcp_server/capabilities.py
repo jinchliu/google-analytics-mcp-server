@@ -139,7 +139,7 @@ def endpoint(item: Method) -> dict[str, Any]:
             if name not in TRANSPORT_OVERRIDES
         },
         'restrictions': restrictions,
-        'transport': 'ADC authentication and JSON responses; auth/upload overrides are not exposed.',
+        'transport': 'Server-side authentication and JSON responses; auth/upload overrides are not exposed.',
         'verification': 'Declared routes from pinned discovery; not evidence of offline or live test coverage.',
     }
 
