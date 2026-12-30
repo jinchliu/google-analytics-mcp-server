@@ -1,10 +1,10 @@
 # Authentication
 
-The [Setup section of the README](../README.md#-setup) covers the usual case. This page explains how signing in works, and what to do when that case does not fit.
+The [Setup section of the README](../README.md#-setup) covers the usual case. This page covers the details and the other cases.
 
 ## How the login works
 
-You sign in with an OAuth client of your own, so nothing passes through a third party and the API quota is yours alone. Google's [Personal mode page](https://console.cloud.google.com/auth/overview/personal) creates the client and its Google Cloud project, and the client needs no app verification.
+You sign in with an OAuth client of your own. Google's [Personal mode page](https://console.cloud.google.com/auth/overview/personal) creates the client and its Google Cloud project.
 
 `google-analytics-mcp-server login` saves the login in `~/.config/google-analytics-mcp-server/credentials.json`, readable by you alone. The file includes the client, so you can delete the downloaded JSON.
 
@@ -19,21 +19,19 @@ The server looks for credentials in this order:
 2. The file that `login` saved
 3. gcloud's Application Default Credentials (ADC) file
 
-Setups from before `login` existed therefore keep working until you run it.
-
 ## Together with google-tag-manager-mcp
 
-[google-tag-manager-mcp](https://github.com/jinchliu/google-tag-manager-mcp) 0.3.0 and later signs in the same way, and each server keeps its own login. Both can use the same client: enable the two Analytics APIs in its project, then run `login` here with the same JSON. If you deleted that JSON, use the file that the other server saved:
+[google-tag-manager-mcp](https://github.com/jinchliu/google-tag-manager-mcp) 0.3.0 and later signs in the same way, and each server keeps its own login. Both can use the same client: enable the two Analytics APIs in its project, then run `login` here with the JSON you downloaded for it:
 
 ```bash
-google-analytics-mcp-server login ~/.config/google-tag-manager-mcp/credentials.json
+google-analytics-mcp-server login path/to/client_secret_xxx.json
 ```
 
-This reads the client from the file and leaves the Tag Manager login as it is.
+If you no longer have that JSON, pass `~/.config/google-tag-manager-mcp/credentials.json` instead, which contains the same client. The Tag Manager login stays as it is.
 
 ## Scopes
 
-With a new client, `login` asks for the first three scopes below. To choose others, pass `--scopes` with a comma-separated list, or `--scopes all` to add the chat scope to the default ones. Signing in again without a file keeps that choice.
+With a new client, `login` asks for the first three scopes below. To choose others, pass `--scopes` with a comma-separated list, or `--scopes all` to add the chat scope to the default ones.
 
 | Scope | Asked for by default | Unlocks |
 |---|---|---|
@@ -46,11 +44,11 @@ With a new client, `login` asks for the first three scopes below. To choose othe
 For limited read credentials:
 
 ```bash
-google-analytics-mcp-server login path/to/client.json \
+google-analytics-mcp-server login path/to/client_secret_XXX.json \
   --scopes analytics.readonly,analytics.manage.users.readonly
 ```
 
-Change-history reads still require `analytics.edit`. Tools that need a scope you did not grant fail with a message that names it and the command that adds it.
+Change-history reads still require `analytics.edit`.
 
 Chat also needs `GA_MCP_ENABLE_CHAT=1` in the server's environment.
 
@@ -63,9 +61,8 @@ A Personal mode client works only for the Google account that created it. Anyone
 | You use several Google accounts | Create one client per account, and run `login` with the JSON of the one you need. To go back to an earlier one, use the command that `login` printed when you switched |
 | Your company does not let you create projects | Ask an admin for a project or for a client from the next row |
 | Several people share one client | [Create a Desktop app client](https://support.google.com/cloud/answer/15549257) in a normal project with both Analytics APIs enabled, then everyone runs `login` with its JSON. Set the audience to **Internal** within one Google Workspace organization. Otherwise choose **External** and publish it to production, because [refresh tokens expire after seven days](https://developers.google.com/identity/protocols/oauth2#expiration) while it is in testing; people see an "unverified app" page first |
-| Nobody is there to sign in | Use a service account: add its email as a user in Google Analytics and point `GOOGLE_APPLICATION_CREDENTIALS` at its key. Change history then shows the service account, not you |
+| Nobody is there to sign in | Use a service account: add its email as a user in Google Analytics and point `GOOGLE_APPLICATION_CREDENTIALS` at its key |
 | Two servers need different identities | Set `GOOGLE_APPLICATION_CREDENTIALS` for each MCP process |
-| You already use gcloud credentials | Keep them, see below |
 
 ## Using gcloud credentials
 
@@ -110,6 +107,6 @@ Set these in the `env` of your client's MCP configuration.
 
 | Variable | Effect |
 |---|---|
-| `GOOGLE_APPLICATION_CREDENTIALS` | Path of an authorized_user or service_account JSON file. It is used before a saved login and before the gcloud credentials |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Path of an authorized_user or service_account JSON file |
 | `GOOGLE_CLOUD_QUOTA_PROJECT` | Quota project for ADC, instead of the one in its file. A saved login ignores it and uses the project of its OAuth client |
 | `GOOGLE_CLOUD_PROJECT` | Optional project ID for ADC; avoids a gcloud project lookup |

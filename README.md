@@ -16,11 +16,9 @@ This [MCP](https://modelcontextprotocol.io/) server runs on your computer, conne
 
 ## 🔑 Setup
 
-You do this once. It takes four steps.
-
 1. **Create a client in Personal mode.** Open Google's [Personal mode page](https://console.cloud.google.com/auth/overview/personal) with the Google account you use for Google Analytics. Select **Desktop app**, tick **Use this client for an AI-powered agent**, accept the terms and click **Continue**. Then click **Download JSON**. Google offers this download only once.
 
-   [Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode-onboarding) is Google's quick setup for your own use: only your account can use the client, and Google does not have to review it.
+   [Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode-onboarding) is for your own use: only your account can use the client.
 
 2. **Turn on the two Analytics APIs.** Open [the API page](https://console.cloud.google.com/flows/enableapi?apiid=analyticsadmin.googleapis.com,analyticsdata.googleapis.com), select the project that step 1 created (`personal-mode-app` by default), and enable the Google Analytics Admin and Data APIs.
 
@@ -35,7 +33,7 @@ You do this once. It takes four steps.
 4. **Sign in** with the file and the Google account from step 1:
 
    ```bash
-   google-analytics-mcp-server login ~/Downloads/client_secret_XXX.json
+   google-analytics-mcp-server login path/to/client_secret_xxx.json
    ```
 
    Your browser opens. Once the terminal shows how many Google Analytics accounts you can reach and that the Data API is ready, connect your MCP client.
@@ -113,11 +111,9 @@ Tools marked with \* are sensitive or hard to undo. They run only with `confirm=
 | **Set up accounts, Analytics 360 properties and links**, for rare cases | `ga_provision_account_ticket`, `ga_create_rollup_property`, `ga_provision_subproperty`, `ga_review_dv360_link_proposal`\* |
 | **Optional**, off by default | `ga_chat` asks Google's Analytics chat, `ga_call_api` calls any API method by id and needs a confirmation where the method does |
 
-What you can do also depends on your role in Google Analytics and on the features of the property.
-
 ## ⚙️ Configuration
 
-The defaults suit most people. To change one, set it as an environment variable in your client's MCP configuration, for example `"env": {"GA_MCP_READ_ONLY": "1"}` next to `"command"`, and restart the client.
+Set these as environment variables in your client's MCP configuration, for example `"env": {"GA_MCP_READ_ONLY": "1"}` next to `"command"`, and restart the client.
 
 | Variable | Default | Effect |
 |---|---|---|
@@ -134,16 +130,14 @@ Switches also accept `true` or `yes`. Read-only mode wins over the two switches 
 
 ## 🛡️ Safety
 
-- **Changes apply at once.** Google Analytics has no drafts, so there is no publish step to catch a mistake.
-- **Risky actions need a confirmation.** The tools marked with \* run only with `confirm=true`, and the agent is told to ask you first. To rule out changes altogether, set `GA_MCP_READ_ONLY=1`.
+- **Changes apply at once.** Google Analytics has no drafts and no publish step. To rule out changes altogether, set `GA_MCP_READ_ONLY=1`.
 - **Access changes are explicit.** The agent has to state every role a user should have. Removing all roles deletes that direct access.
 - **Some results are sensitive.** Complete results may include Measurement Protocol API secrets. The compact lists hide them.
 - **Your login stays on your computer.** `login` saves it in your home folder, readable by you alone.
 
 ## 🧪 Status and limits
 
-This is an alpha release. It works with the [API versions it ships with](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/src/google_analytics_mcp_server/discovery/SOURCES.md).
-
+- **API versions** are the ones [bundled with the release](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/src/google_analytics_mcp_server/discovery/SOURCES.md).
 - **Chat** is experimental. No session has succeeded in our tests so far.
 - **Account provisioning and Analytics 360 features** have not been tested against the real API, see the [known limitations](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/CHANGELOG.md#known-limitations).
 - **Not covered:** Universal Analytics, sending events with the Measurement Protocol, and queries on the BigQuery export.
@@ -158,8 +152,8 @@ Restart your MCP client afterwards. Existing gcloud credentials keep working; sw
 
 ## Development
 
-- [ARCHITECTURE.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/ARCHITECTURE.md): how the server works, why it is built this way, and the file map.
-- [AGENTS.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/AGENTS.md): the commands and conventions for changing the code, for people and coding agents alike.
+- [ARCHITECTURE.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/ARCHITECTURE.md): how the server works, its design decisions and the file map.
+- [AGENTS.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/AGENTS.md): the commands and conventions for changing the code.
 - [tests/README.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/tests/README.md): the offline tests, the opt-in live tests and their recorded results.
 
 ## License

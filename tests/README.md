@@ -1,8 +1,6 @@
 # Tests
 
-Run commands from the repository root with uv and Python 3.14+. See the
-[project README](../README.md) for setup and the [release notes](../CHANGELOG.md)
-for capabilities and known limitations.
+Run commands from the repository root with uv and Python 3.14+.
 
 ## Offline tests
 
@@ -15,17 +13,7 @@ uv run pytest --cov=google_analytics_mcp_server --cov-report=term-missing
 The default run deselects live tests and blocks ADC, saved logins and network access.
 Tests use the real discovery client with a recording HTTP fake. They cover native
 and raw routing, request schemas, all feature flags, guards, output, retries and
-sandbox recovery. Coverage includes branches and enforces a 90% combined threshold;
-offline coverage does not establish live API eligibility or service semantics.
-
-To select tests or inspect failures:
-
-| Task | Command |
-|---|---|
-| One file | `uv run pytest tests/test_policy.py` |
-| Match test names | `uv run pytest -k read_only` |
-| List tests without executing | `uv run pytest --collect-only -q` |
-| Show each case and stop on the first failure | `uv run pytest -v -x` |
+sandbox recovery. Combined statement and branch coverage must reach 90%.
 
 ### Installed wheel
 
@@ -54,15 +42,7 @@ This runs only read-only cases in strict read-only mode. It checks navigation,
 metadata, report types, access/history reads, errors, pagination, a narrowed token
 and a real MCP SDK stdio client. It consumes real API quota; live tests never run
 in CI. Missing pagination data, an unobserved page edge, unavailable user credentials or
-a token that Google does not narrow may produce explicit skips. API failures fail
-the run.
-
-To select only standard reports:
-
-```bash
-uv run pytest tests/e2e/test_smoke.py -k standard_report \
-  --live --property=YOUR_TEST_PROPERTY_ID -v
-```
+a token that Google does not narrow may produce explicit skips.
 
 ## Sandbox writes
 
@@ -122,8 +102,7 @@ calculated-metric cleanup requires HTTP 404.
 Chat requires `analytics.chatbot.read` and explicit session-test authorization.
 For a separately reviewed Chat run, generate a fresh advanced plan/journal and
 replace the selector with `-k chat`. HTTP 403 is a failed prerequisite. Sessions
-have no delete method; record returned IDs. The earlier ambiguous Chat creation
-is not authorization to retry it.
+have no delete method; record returned IDs.
 
 ### Property administrator restoration
 
@@ -219,8 +198,7 @@ replay or automatic removal.
 
 ## Recorded verification
 
-These are sanitized local observations, not a new run or evidence of hosted CI
-success or publication. Detailed inventories and journals remain outside Git.
+Local runs. Their inventories and journals are not in Git.
 
 | Evidence | Recorded result |
 |---|---|
