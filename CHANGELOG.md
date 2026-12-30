@@ -13,7 +13,7 @@
 
 ### Changed
 
-- Expired credentials and missing scopes name the command that fixes them, and a new
+- Credential errors show the reason and name the command that fixes them, and a new
   login is picked up without restarting the server.
 - The command line rejects unknown arguments, which it used to ignore.
 - Refreshed the bundled discovery snapshots: Admin API revision 20261215 and Data API

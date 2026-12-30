@@ -61,6 +61,7 @@ def isolated_process(monkeypatch, request, no_login):
         if key.startswith('GA_MCP_'):
             monkeypatch.delenv(key)
     monkeypatch.setattr(auth, '_credentials', None)
+    monkeypatch.setattr(auth, '_loaded_from', None)
     monkeypatch.setattr(client, '_services', {})
     if request.node.get_closest_marker('live'):
         monkeypatch.setenv(

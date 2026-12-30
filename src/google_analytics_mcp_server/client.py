@@ -26,12 +26,17 @@ from google_analytics_mcp_server import (
 from google_analytics_mcp_server.capabilities import TRANSPORT_OVERRIDES
 from google_analytics_mcp_server.catalog import Method
 
+# OAuth errors that another login with the same client cannot fix.
+UNUSABLE_CLIENT = {'deleted_client', 'disabled_client', 'invalid_client'}
+
 _lock = threading.RLock()
 _services: dict[tuple[str, str], Any] = {}
 
 
 def service(item: Method) -> Any:
     """Build the exact vendored service while holding the transport lock."""
+    if auth.changed():
+        _forget_credentials()
     key = (item.api, item.version)
     if key not in _services:
         transport = httplib2.Http(timeout=config.positive_int('HTTP_TIMEOUT', 60))
@@ -47,6 +52,18 @@ def _forget_credentials() -> None:
     with _lock:
         _services.clear()
         auth.forget()
+
+
+def _refresh_failure(error: RefreshError) -> str:
+    """Explain why Google issued no access token, and what helps."""
+    message = f'Google credentials could not refresh: {auth.reason(error)}.'
+    if error.retryable:
+        return f'{message} Retry in a minute; no new login is needed.'
+    # google-auth puts the OAuth error code first.
+    code = auth.reason(error).partition(':')[0]
+    hint = auth.renew_hint(new_client=code in UNUSABLE_CLIENT)
+    _forget_credentials()
+    return f'{message} {hint}'
 
 
 def execute(
@@ -112,11 +129,7 @@ def execute(
             )
             return _send(request, item)
         except RefreshError as error:
-            hint = auth.renew_hint()
-            _forget_credentials()
-            raise ToolError(
-                f'Google credentials could not refresh (expired or revoked). {hint}'
-            ) from error
+            raise ToolError(_refresh_failure(error)) from error
         except (TypeError, ValueError) as error:
             raise ToolError(f'{item.key}: {error}') from error
         except (OSError, httplib2.HttpLib2Error, TransportError) as error:

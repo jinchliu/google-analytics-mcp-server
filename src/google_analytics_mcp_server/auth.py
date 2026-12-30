@@ -18,8 +18,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import google.auth
+from google.auth import _cloud_sdk
 from google.auth.credentials import Credentials
-from google.auth.exceptions import DefaultCredentialsError
+from google.auth.exceptions import DefaultCredentialsError, GoogleAuthError
 from google.oauth2.credentials import Credentials as UserCredentials
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -73,6 +74,8 @@ SETUP_HINT = (
 
 _lock = threading.Lock()
 _credentials: Credentials | None = None
+# The state of the credential files when _credentials was loaded.
+_loaded_from: tuple[object, ...] | None = None
 
 
 def _gcloud_output(command: list[str]) -> bytes:
@@ -100,6 +103,15 @@ def short(names: Collection[str]) -> str:
 def uses_variable() -> bool:
     """Whether the standard variable overrides a saved login."""
     return bool(os.environ.get('GOOGLE_APPLICATION_CREDENTIALS'))
+
+
+def reason(error: GoogleAuthError) -> str:
+    """Return the message of a google-auth error on its own, without a final period.
+
+    ``str(error)`` would add the parsed response, and a server error may come with a
+    whole HTML page as its message.
+    """
+    return str(error.args[0] if error.args else error)[:300].rstrip('.')
 
 
 def _uses_login_file() -> bool:
@@ -134,6 +146,14 @@ def _default_credentials() -> Credentials:
             found, _ = google.auth.default(scopes=scopes())
             return found
     except DefaultCredentialsError as error:
+        if uses_variable():
+            # A login would not help: the variable wins over it.
+            raise ToolError(
+                'GOOGLE_APPLICATION_CREDENTIALS selects the credentials, but they'
+                f' cannot be used: {reason(error)}. Fix the file it names, or change'
+                ' or remove the variable where this server is configured and restart'
+                ' the server.'
+            ) from error
         raise ToolError(f'No usable Google credentials. {SETUP_HINT}') from error
     except subprocess.TimeoutExpired as error:
         raise ToolError(
@@ -141,11 +161,39 @@ def _default_credentials() -> Credentials:
         ) from error
 
 
+def _files_state() -> tuple[object, ...]:
+    """Identify the files that credentials may come from, without reading them."""
+    files = (
+        [os.environ['GOOGLE_APPLICATION_CREDENTIALS']]
+        if uses_variable()
+        else [
+            CREDENTIALS_FILE,
+            _cloud_sdk.get_application_default_credentials_path(),  # type: ignore[no-untyped-call]
+        ]
+    )
+    state: list[object] = []
+    for file in files:
+        try:
+            found = os.stat(file)
+        except OSError:
+            state.append(None)
+        else:
+            state.append((found.st_ino, found.st_mtime_ns, found.st_size))
+    return tuple(state)
+
+
+def changed() -> bool:
+    """Whether a login since the credentials were loaded may have replaced them."""
+    return _loaded_from is not None and _loaded_from != _files_state()
+
+
 def credentials() -> Credentials:
     """Load credentials on the first permitted API request, or after ``forget()``."""
-    global _credentials
+    global _credentials, _loaded_from
     with _lock:
         if _credentials is None:
+            # Taken first, so that a login during the load counts as a change.
+            _loaded_from = _files_state()
             _credentials = (
                 _login_credentials() if _uses_login_file() else _default_credentials()
             )
@@ -154,18 +202,20 @@ def credentials() -> Credentials:
 
 def forget() -> None:
     """Drop the loaded credentials, so that the next call reads them again."""
-    global _credentials
+    global _credentials, _loaded_from
     with _lock:
-        _credentials = None
+        _credentials = _loaded_from = None
 
 
-def renew_hint(accepted: Collection[str] = ()) -> str:
+def renew_hint(accepted: Collection[str] = (), *, new_client: bool = False) -> str:
     """Explain how to renew the credentials now in use.
 
     Args:
         accepted: Scopes of which the failed method needs one. The hint then adds the
             narrowest of them to the scopes in use, instead of asking for all, so
             that a limited login is not widened further than the call needs.
+        new_client: Whether the OAuth client itself no longer works, so that logging
+            in again with it would fail too.
     """
     needed = [scope for scope in LOGIN_SCOPES if scope in accepted][:1]
     if uses_variable():
@@ -174,11 +224,20 @@ def renew_hint(accepted: Collection[str] = ()) -> str:
             'GOOGLE_APPLICATION_CREDENTIALS selects the credentials: renew or replace'
             f' the file it names{extra}, then retry.'
         )
+    steps = 'Log in again, then retry'
+    if new_client:
+        steps = (
+            f'The OAuth client no longer works. Open {PERSONAL_MODE_URL}, create a'
+            ' Desktop app client and download its JSON. Log in with it, then retry'
+        )
     if _uses_login_file():
         command = LOGIN_COMMAND
-        if needed:
-            current = getattr(_credentials, 'scopes', None) or ()
-            wanted = [s for s in LOGIN_SCOPES if s in current or s in needed]
+        if new_client:
+            command += ' PATH_TO_THAT_JSON'
+        current = getattr(_credentials, 'scopes', None) or ()
+        wanted = [s for s in LOGIN_SCOPES if s in current or s in needed]
+        # A login keeps the scopes of its client, but a new client has none yet.
+        if wanted and (needed or new_client):
             command += f' --scopes {short(wanted)}'
     else:
         # cloud-platform unlocks nothing in Google Analytics, but gcloud rejects a
@@ -188,4 +247,8 @@ def renew_hint(accepted: Collection[str] = ()) -> str:
             'gcloud auth application-default login'
             f' --client-id-file=YOUR_DESKTOP_CLIENT.json --scopes={",".join(wanted)}'
         )
-    return f'Log in again, then retry:\n  {command}'
+        steps += (
+            '. This replaces all scopes in the gcloud credentials file, so add the'
+            ' scopes that other applications, such as a Tag Manager server, use from it'
+        )
+    return f'{steps}:\n  {command}'
