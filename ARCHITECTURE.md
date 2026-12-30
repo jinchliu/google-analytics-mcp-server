@@ -105,7 +105,7 @@ An access-binding update with `roles: []` deletes the binding. All access writes
 
 ### Retries
 
-- **Writes, chat and job creation** are not repeated. After a network or server error their outcome is unknown, and the error says to look at the target first. One case in the HTTP library escapes this, see [Known limits](#known-limits).
+- **Writes, chat and job creation** are not repeated. After a network or server error their outcome is unknown, and the error says to look at the target first. `httplib2` sends any request a second time when the connection closes without an answer, so these get a new connection with that resend switched off.
 - **Reads** are retried after an Admin API rate limit (up to five times), a limit on concurrent requests (three) and a server error (three for the Admin API, one for the Data API and access reports).
 - **Used-up quotas** are not retried, and neither are quota errors the server does not recognise.
 - **A wait of more than 30 seconds** is left to the caller. The lock stays held while a retry waits.
@@ -147,5 +147,4 @@ The server itself never opens a browser. An expired login becomes an error that 
 
 ## Known limits
 
-- **A dropped connection can send a write twice.** When the connection closes without an answer, `httplib2` sends the request once more, whatever its method. Reproduced against a local server (2026-12), not seen with Google.
 - **Not verified live:** successful chat sessions, Analytics 360 features and account provisioning. [tests/README.md](tests/README.md#recorded-verification) lists what was.
