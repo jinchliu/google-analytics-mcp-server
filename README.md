@@ -1,101 +1,54 @@
-# google-analytics-mcp-server
+# Google Analytics MCP
 
-A stdio [MCP](https://modelcontextprotocol.io/) server for Google Analytics with
-full coverage of the [Admin](https://developers.google.com/analytics/devguides/config/admin/v1)
-and [Data](https://developers.google.com/analytics/devguides/reporting/data/v1) APIs.
-Empower your AI agent to explore data, run reports, manage configuration and
-control access in Google Analytics. 🚀
+🚀🚀🚀 Empower your AI agent with the whole [Google Analytics](https://marketingplatform.google.com/about/analytics/) workflow: explore, report, configure, manage access.
+
+This [MCP](https://modelcontextprotocol.io/) server runs on your computer, connects your AI app to Google Analytics with your own Google account, and covers the full [Admin](https://developers.google.com/analytics/devguides/config/admin/v1) and [Data](https://developers.google.com/analytics/devguides/reporting/data/v1) APIs. It is an alpha release, see [Status and limits](#-status-and-limits).
 
 ## ✨ Highlights
 
-- **Full API surface, compact tool set.** 28 tools cover the pinned Admin and Data
-  alpha/beta APIs, with 26 enabled by default.
-- **Built for context windows.** Returns Markdown tables by default, with `json`
-  and `json_full` available.
-- **Controlled writes.** Writable leaf patches, confirmation for sensitive
-  operations and a strict read-only mode.
-- **Runs as you.** You sign in with your own Google account and OAuth client, with
-  no third party in between.
+- **The whole job, in one place.** Everything the Admin and Data APIs can do, all 191 methods in alpha and beta, through 28 tools.
+- **Every kind of report.** Standard, realtime, pivot, funnel and cohort reports, and background jobs for large ones.
+- **Careful with changes.** Deleting, changing access and editing sensitive settings need a confirmation, and a read-only mode rules out changes altogether.
+- **Ready for long conversations.** Compact tables keep the agent focused, and complete API responses are there when it needs them.
+- **Runs as you.** You sign in with your own Google account, with no third party in between.
 
-Compared with [Google's official MCP](https://github.com/googleanalytics/google-analytics-mcp),
-this server adds configuration and access management, pivot/batch reports and async
-jobs.
-
-## 🧰 Tools
-
-| Tier | Tools |
-|---|---|
-| Read (13) | `ga_list`, `ga_get`, `ga_query`, `ga_run_report`, `ga_run_realtime_report`, `ga_run_pivot_report`, `ga_batch_run_reports`, `ga_run_funnel_report`, `ga_check_compatibility`, `ga_get_metadata`, `ga_run_access_report`, `ga_search_change_history`, `ga_describe_schema` |
-| Write (6) | `ga_create`, `ga_update`, `ga_provision_account_ticket`, `ga_create_rollup_property`, `ga_provision_subproperty`, `ga_reorder_event_edit_rules` |
-| Destructive (6), explicit confirm required | `ga_delete`, `ga_update_settings`, `ga_manage_access_bindings`, `ga_submit_user_deletion`, `ga_acknowledge_user_data_collection`, `ga_review_dv360_link_proposal` |
-| Job (1) | `ga_start_async_job` |
-| Optional (2) | `ga_chat` (job/session), `ga_call_api` (mixed effects) |
-
-Chat and raw API access are optional. For feature settings and strict read-only
-mode, see [Appendix A: Environment Variables](#appendix-a-environment-variables).
-
-Available operations depend on your Google Analytics permissions and property
-eligibility. See [Coverage and known limitations](#-coverage-and-known-limitations)
-for current limitations.
+[Google's official MCP server](https://github.com/googleanalytics/google-analytics-mcp) covers the common reads and reports and a few changes. This one adds the rest of the configuration, access management, pivot and batch reports, and background jobs.
 
 ## 🔑 Setup
 
-You do this once, in a browser and a terminal.
+1. **Create a client in Personal mode.** Open Google's [Personal mode page](https://console.cloud.google.com/auth/overview/personal) with the Google account you use for Google Analytics. Select **Desktop app**, tick **Use this client for an AI-powered agent**, accept the terms and click **Continue**. Then click **Download JSON**. Google offers this download only once.
 
-### 1. Create a client in Personal mode
+   [Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode-onboarding) is for your own use: only your account can use the client.
 
-Open Google's [Personal mode page](https://console.cloud.google.com/auth/overview/personal)
-with the Google account you use for Google Analytics. Select **Desktop app**, tick
-**Use this client for an AI-powered agent**, accept the terms and click **Continue**.
-Then click **Download JSON**. Google offers this download only once.
+2. **Turn on the two Analytics APIs.** Open [the API page](https://console.cloud.google.com/flows/enableapi?apiid=analyticsadmin.googleapis.com,analyticsdata.googleapis.com), select the project that step 1 created (`personal-mode-app` by default), and enable the Google Analytics Admin and Data APIs.
 
-[Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode-onboarding)
-is Google's quick setup for your own use: only your account can use the client, and
-Google does not have to review it.
+3. **Install the server** with [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended) or pipx:
 
-### 2. Enable the APIs
+   ```bash
+   uv tool install google-analytics-mcp-server
+   ```
 
-Open [the API page](https://console.cloud.google.com/flows/enableapi?apiid=analyticsadmin.googleapis.com,analyticsdata.googleapis.com),
-select the project that step 1 created (`personal-mode-app` by default), and enable the
-Google Analytics Admin and Data APIs.
+   If your terminal cannot find the command in step 4, run `uv tool update-shell` (or `pipx ensurepath`) and open a new terminal.
 
-### 3. Install the server
+4. **Sign in** with the file and the Google account from step 1:
 
-Install from PyPI with [uv](https://docs.astral.sh/uv/guides/tools/) (recommended) or pipx:
+   ```bash
+   google-analytics-mcp-server login path/to/client_secret_xxx.json
+   ```
 
-```bash
-uv tool install --python 3.14 google-analytics-mcp-server
-```
+   Your browser opens. Once the terminal shows how many Google Analytics accounts you can reach and that the Data API is ready, connect your MCP client.
 
-If your terminal cannot find the command in step 4, run `uv tool update-shell` (or
-`pipx ensurepath`) and open a new terminal.
-
-### 4. Sign in
-
-Use the file and the Google account from step 1:
-
-```bash
-google-analytics-mcp-server login ~/Downloads/client_secret_XXX.json
-```
-
-Your browser opens. Once the terminal shows how many Google Analytics accounts you can
-reach and that the Data API is ready, connect your MCP client.
-
-For read-only access, chat, several Google accounts, a team, a service account, gcloud
-or a client shared with google-tag-manager-mcp, see
-[Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md).
+For read-only access, chat, several Google accounts, a team, a service account, gcloud or a client shared with google-tag-manager-mcp, see [Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md).
 
 ## 🔌 Connect an MCP client
 
-### Claude
-
-Claude Code:
+### Claude Code
 
 ```bash
 claude mcp add --scope user google-analytics-mcp-server -- google-analytics-mcp-server
 ```
 
-Claude Desktop:
+### Claude Desktop
 
 1. Find the full path of the server:
 
@@ -107,8 +60,7 @@ Claude Desktop:
    where.exe google-analytics-mcp-server
    ```
 
-2. Open **Settings > Developer > Edit Config** and add the server with that path. On
-   Windows, write each `\` in the path as `\\`.
+2. Open Settings > Developer > Edit Config and add the server with that path. On Windows, write each `\` in the path as `\\`.
 
    ```json
    {
@@ -122,55 +74,73 @@ Claude Desktop:
 
 3. Quit Claude Desktop and open it again.
 
-### ChatGPT / Codex
+### ChatGPT and Codex
 
-In the desktop app, go to **Settings > MCP servers > Add server** and choose
-**STDIO**. Use `google-analytics-mcp-server` as the command.
-
-Or add the server with the Codex CLI:
+The ChatGPT desktop app, Codex CLI and the Codex IDE extension share one configuration, so a single command covers all three:
 
 ```bash
 codex mcp add google-analytics-mcp-server -- google-analytics-mcp-server
 ```
 
+To do the same in the desktop app, open Settings > MCP servers > Add server, choose **STDIO**, enter the command `google-analytics-mcp-server`, save and select Restart. ChatGPT on the web takes remote servers only, so it cannot reach this one.
+
 ### Other clients
 
-Add a local (stdio) server with the command `google-analytics-mcp-server` and no
-arguments. Many clients accept the JSON shown for Claude Desktop. If yours cannot find
-the command, use the full path.
+Add a local (stdio) server with the command `google-analytics-mcp-server` and no arguments. Many clients accept the JSON shown for Claude Desktop. If yours cannot find the command, use the full path.
 
-### Try it out
+## 💬 Try it
 
-After connecting the server, try asking your AI agent:
+Ask your agent, for example:
 
-- “List my Google Analytics accounts and properties.”
-- “Compare purchase revenue by country over the last 28 days.”
-- “Create an event-scoped custom dimension for `membership_level`.”
+- "List my Google Analytics accounts and properties."
+- "Compare purchase revenue by country over the last 28 days."
+- "Who has access to this property, and with which roles?"
+- "Create an event-scoped custom dimension for `membership_level`."
 
-## 🛡️ Safety model
+## 🧰 Tools
 
-- **Your approval.** Sensitive actions require you to approve what will change
-  and where.
-- **Read-only mode.** Limits your agent to viewing data and running reports;
-  changes, new background jobs and chat are disabled.
-- **Access management.** Specify every role a user should have when changing
-  their access. Removing all roles deletes that direct access assignment.
-- **Sensitive output.** Detailed results may include Measurement Protocol API
-  secrets. Summary lists hide those values.
-- **Your login stays on your computer.** `login` saves it in your home folder,
-  readable by you alone.
+Tools marked with \* are sensitive or hard to undo. They run only with `confirm=true`, and the agent is told to ask you first.
 
-## 🧪 Coverage and known limitations
+| Purpose | Tools |
+|---|---|
+| **Find and read** accounts, properties and settings | `ga_list`, `ga_get`, `ga_search_change_history`, `ga_describe_schema` |
+| **Report** on your data | `ga_run_report`, `ga_run_realtime_report`, `ga_run_pivot_report`, `ga_batch_run_reports`, `ga_run_funnel_report`, `ga_get_metadata`, `ga_check_compatibility` |
+| **Run large reports in the background**, and export audiences | `ga_start_async_job`, `ga_query` |
+| **Configure** key events, custom dimensions, data streams and more | `ga_create`, `ga_update`, `ga_delete`\*, `ga_update_settings`\*, `ga_reorder_event_edit_rules` |
+| **Manage access and privacy** | `ga_manage_access_bindings`\*, `ga_run_access_report`, `ga_submit_user_deletion`\*, `ga_acknowledge_user_data_collection`\* |
+| **Set up accounts, Analytics 360 properties and links**, for rare cases | `ga_provision_account_ticket`, `ga_create_rollup_property`, `ga_provision_subproperty`, `ga_review_dv360_link_proposal`\* |
+| **Optional**, off by default | `ga_chat` asks Google's Analytics chat, `ga_call_api` calls any API method by id and needs a confirmation where the method does |
 
-This server is in alpha. It supports the [bundled Admin/Data API versions](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/src/google_analytics_mcp_server/discovery/SOURCES.md).
-Features depend on your Analytics permissions and property eligibility.
+## ⚙️ Configuration
 
-- **Chat:** Experimental and disabled by default. Successful sessions remain
-  unverified.
-- **Account provisioning and Analytics 360:** These workflows
-  remain unverified; see [known limitations](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/CHANGELOG.md#known-limitations).
-- **Outside scope:** Universal Analytics, Measurement Protocol event collection
-  and BigQuery export queries.
+Set these as environment variables in your client's MCP configuration, for example `"env": {"GA_MCP_READ_ONLY": "1"}` next to `"command"`, and restart the client.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `GA_MCP_READ_ONLY` | 0 | `1` offers only the 13 tools that read, so the agent cannot change anything, start a job or chat |
+| `GA_MCP_ENABLE_CHAT` | 0 | `1` adds `ga_chat`, which is experimental and needs [an extra scope](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md#scopes) |
+| `GA_MCP_ENABLE_RAW_API` | 0 | `1` adds `ga_call_api`, which calls any API method by id |
+| `GA_MCP_MAX_LIST_ITEMS` | 1000 | The most items the agent may ask for in one list; Google's own limits are often lower |
+| `GA_MCP_MAX_ROWS` | 10000 | The most rows it may ask for in one report call; the limits of pivots multiply |
+| `GA_MCP_MAX_OUTPUT_BYTES` | 65536 | The largest result a read may return |
+| `GA_MCP_HTTP_TIMEOUT` | 60 | Seconds to wait for each request to Google |
+| `GA_MCP_LOG_LEVEL` | INFO | How much the server logs; logs go to stderr |
+
+Switches also accept `true` or `yes`. Read-only mode wins over the two switches that add tools. The variables for Google credentials are in [Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md#environment-variables).
+
+## 🛡️ Safety
+
+- **Changes apply at once.** Google Analytics has no drafts and no publish step. To rule out changes altogether, set `GA_MCP_READ_ONLY=1`.
+- **Access changes are explicit.** The agent has to state every role a user should have. Removing all roles deletes that direct access.
+- **Some results are sensitive.** Complete results may include Measurement Protocol API secrets. The compact lists hide them.
+- **Your login stays on your computer.** `login` saves it in your home folder, readable by you alone.
+
+## 🧪 Status and limits
+
+- **API versions** are the ones [bundled with the release](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/src/google_analytics_mcp_server/discovery/SOURCES.md).
+- **Chat** is experimental. No session has succeeded in our tests so far.
+- **Account provisioning and Analytics 360 features** have not been tested against the real API, see the [known limitations](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/CHANGELOG.md#known-limitations).
+- **Not covered:** Universal Analytics, sending events with the Measurement Protocol, and queries on the BigQuery export.
 
 ## 🔄 Update
 
@@ -178,40 +148,14 @@ Features depend on your Analytics permissions and property eligibility.
 uv tool upgrade google-analytics-mcp-server
 ```
 
-Restart your MCP client afterwards. Existing gcloud credentials keep working; switching
-to `login` is optional.
+Restart your MCP client afterwards. Existing gcloud credentials keep working; switching to `login` is optional. What changed is in the [changelog](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/CHANGELOG.md).
 
 ## Development
 
-For development from a source checkout:
-
-```bash
-uv sync --locked
-uv run pytest
-```
-
-Tests run offline by default. See the [test guide](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/tests/README.md) for packaging
-checks and opt-in live tests.
+- [ARCHITECTURE.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/ARCHITECTURE.md): how the server works, its design decisions and the file map.
+- [AGENTS.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/AGENTS.md): the commands and conventions for changing the code.
+- [tests/README.md](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/tests/README.md): the offline tests, the opt-in live tests and their recorded results.
 
 ## License
 
 MIT, see [LICENSE](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/LICENSE).
-
-## Appendix A: Environment Variables
-
-The defaults suit most people. To change one, set it in your client's MCP configuration,
-for example `"env": {"GA_MCP_READ_ONLY": "1"}` next to `"command"`.
-
-| Variable | Default | Effect |
-|---|---|---|
-| `GA_MCP_READ_ONLY` | `0` | Registers the 13 read tools and blocks mutations at execution |
-| `GA_MCP_ENABLE_CHAT` | `0` | Enables experimental chat outside read-only mode; requires its extra scope |
-| `GA_MCP_ENABLE_RAW_API` | `0` | Enables `ga_call_api` outside read-only mode |
-| `GA_MCP_MAX_LIST_ITEMS` | `1000` | Maximum requested list size; upstream limits also apply |
-| `GA_MCP_MAX_ROWS` | `10000` | Aggregate requested report/query rows; pivot limits multiply |
-| `GA_MCP_MAX_OUTPUT_BYTES` | `65536` | Combined text and structured read-output budget |
-| `GA_MCP_HTTP_TIMEOUT` | `60` | Timeout in seconds per HTTP request |
-| `GA_MCP_LOG_LEVEL` | `INFO` | Log level; output goes to stderr |
-
-Flags accept `1`, `true` or `yes`. Restart after environment changes. The variables for
-Google credentials are in [Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md#environment-variables).
