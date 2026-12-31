@@ -12,7 +12,7 @@ def package_version() -> str:
     try:
         return version(_DISTRIBUTION)
     except PackageNotFoundError:
-        return '0.2.1'
+        return '0.3.0'
 
 
 def main() -> None:
