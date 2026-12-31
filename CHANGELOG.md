@@ -6,8 +6,7 @@
 
 - `ga_check_compatibility` returns only the fields that the request names, so its answer
   fits the default output limit. `search` and `compatibilityFilter` find other fields,
-  and `response_format=json_full` returns the complete response. Not tested against the
-  real API.
+  and `response_format=json_full` returns the complete response.
 - `ga_describe_schema` keeps to `GA_MCP_MAX_OUTPUT_BYTES`. A method no longer comes with
   a list of all its request fields; the new `fields` argument lists those under a path.
   `catalog` groups the methods by tool.
