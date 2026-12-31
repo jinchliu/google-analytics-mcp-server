@@ -92,6 +92,21 @@ def validate(value: Any, spec: dict[str, Any], item: Method, path: str = 'body')
     return value
 
 
+def path_value(value: str, name: str) -> None:
+    """Reject a resource name that would change the URL it is placed in.
+
+    Discovery paths use ``{+name}``, which leaves reserved characters unescaped, and
+    the ``[^/]+`` patterns accept them. A name could otherwise add query parameters
+    that no policy check has seen, cut off the update mask or point to its parent.
+    """
+    if re.search(r'[?#&%\s\x00-\x1f\x7f]', value) or {'.', '..'} & set(
+        value.split('/')
+    ):
+        raise ToolError(
+            f'{name} is not a valid resource name: it contains whitespace, a control character, ?, #, &, % or a dot segment. Copy the exact name from ga_list.'
+        )
+
+
 def merge_body(body: dict[str, Any] | None, **shortcuts: Any) -> dict[str, Any]:
     """Combine body and explicitly supplied shortcuts; duplicate keys are errors."""
     result = copy.deepcopy(body or {})

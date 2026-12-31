@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `ga_check_compatibility` returns only the fields that the request names, so its answer
+  fits the default output limit. `search` and `compatibilityFilter` find other fields,
+  and `response_format=json_full` returns the complete response.
+- `ga_describe_schema` keeps to `GA_MCP_MAX_OUTPUT_BYTES`. A method no longer comes with
+  a list of all its request fields; the new `fields` argument lists those under a path.
+  `catalog` groups the methods by tool.
+- The server does not start when `GA_MCP_READ_ONLY`, `GA_MCP_ENABLE_CHAT` or
+  `GA_MCP_ENABLE_RAW_API` has a value it does not recognize. Such a value used to count
+  as off, so read-only mode could be missing unnoticed. `on` now works too.
+
+### Fixed
+
+- A resource name can no longer add query parameters to a request. A name such as
+  `properties/1?updateMask=*` could reset fields without a confirmation.
+- Compact lists with `show_deleted` mark the accounts and properties in the trash.
+- `ga_get_metadata` searches the text of a field, not its JSON keys, so a search for
+  `category` no longer returns every field.
+
 ## 0.2.1
 
 ### Added

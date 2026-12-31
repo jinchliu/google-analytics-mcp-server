@@ -40,6 +40,25 @@ def test_account_without_properties_remains_visible():
     )
 
 
+@pytest.mark.parametrize(
+    'collection,mark',
+    [
+        ('accounts', {'deleted': True}),
+        (
+            'properties',
+            {
+                'deleteTime': '2026-12-01T00:00:00Z',
+                'expireTime': '2027-01-05T00:00:00Z',
+            },
+        ),
+    ],
+)
+def test_trashed_resources_are_marked_and_others_get_no_column(collection, mark):
+    active = {'name': f'{collection}/1', 'displayName': 'Active'}
+    trashed = {'name': f'{collection}/2', 'displayName': 'Trashed', **mark}
+    assert projection.resources(collection, [active, trashed]) == [active, trashed]
+
+
 def test_secrets_are_not_in_slim_listings():
     row = {
         'name': 'properties/1/dataStreams/2/measurementProtocolSecrets/3',

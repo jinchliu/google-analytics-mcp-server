@@ -39,13 +39,13 @@ def test_all_packaged_examples(api, version, name, entry):
         contracts.validate(entry['body'], {'$ref': item.request_schema}, item)
         == entry['body']
     )
-    assert entry in ga_describe_schema(name, api, api_version=version)['examples']
+    described = ga_describe_schema(name, api, api_version=version).structured_content
+    assert entry in described['examples']
 
 
 def test_admin_filter_examples_use_filter_expressions():
-    example = ga_describe_schema('Audience', 'admin', api_version='v1alpha')[
-        'examples'
-    ][0]['body']
+    described = ga_describe_schema('Audience', 'admin', api_version='v1alpha')
+    example = described.structured_content['examples'][0]['body']
     item = catalog.method('admin', 'properties.audiences.create')
     group = example['filterClauses'][0]['simpleFilter']['filterExpression']['andGroup']
     group['expressions'] = group.pop('filterExpressions')

@@ -50,7 +50,7 @@ def create_server() -> MCPServer[None]:
     """Create a server with the current feature profile and lazy authentication."""
     import google_analytics_mcp_server.tools  # noqa: F401
 
-    config.validate_limits()
+    config.validate_settings()
     server: MCPServer[None] = MCPServer(
         name=SERVER_NAME,
         title=SERVER_TITLE,

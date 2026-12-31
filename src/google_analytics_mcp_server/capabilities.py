@@ -132,7 +132,6 @@ def endpoint(item: Method) -> dict[str, Any]:
             name: {'native': parameter_route(item, name, spec), 'raw': f'params.{name}'}
             for name, spec in item.parameters.items()
         },
-        'request_fields': request_fields(item),
         'global_query_parameters': {
             name: f'raw.params.{name}'
             for name in global_params
@@ -145,28 +144,26 @@ def endpoint(item: Method) -> dict[str, Any]:
 
 
 def ledger() -> dict[str, Any]:
-    """Return the versioned ledger and actual configured method availability."""
-    entries = [
-        {
-            'method': item.key,
-            'tool': item.owner,
-            'default': catalog.routes()[item.logical_key]['default_version']
-            == item.version,
-            **availability(item),
-        }
-        for item in catalog.methods()
-    ]
-    enabled = [entry for entry in entries if entry['native_enabled']]
+    """List every method under its tool, with the versions that publish it.
+
+    Availability depends on the tool alone, so it is stated once for each.
+    """
+    tools: dict[str, dict[str, Any]] = {}
+    for item in catalog.methods():
+        entry = tools.setdefault(item.owner, {**availability(item), 'methods': {}})
+        entry['methods'].setdefault(item.logical_key, []).append(item.version)
+    for entry in tools.values():
+        for key, versions in entry['methods'].items():
+            default = catalog.routes()[key]['default_version']
+            versions.sort(key=lambda version: version != default)
+    enabled = [entry['methods'] for entry in tools.values() if entry['native_enabled']]
     return {
         'logical_methods': len(catalog.routes()),
-        'versioned_endpoints': len(entries),
-        'enabled_logical_methods': len(
-            {
-                (entry['method'].split(':')[0], entry['method'].split(':')[2])
-                for entry in enabled
-            }
+        'versioned_endpoints': len(catalog.methods()),
+        'enabled_logical_methods': sum(map(len, enabled)),
+        'enabled_versioned_endpoints': sum(
+            len(versions) for methods in enabled for versions in methods.values()
         ),
-        'enabled_versioned_endpoints': len(enabled),
-        'verification': 'Declared routes, not a test result. Describe a method to inspect its field routes and value restrictions.',
-        'methods': entries,
+        'verification': 'Declared routes, not a test result. The default version of a method comes first. Describe a method to inspect its parameters and value restrictions.',
+        'tools': tools,
     }

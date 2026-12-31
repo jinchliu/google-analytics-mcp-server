@@ -62,9 +62,8 @@ async def test_metadata(server, property_name, universal):
     assert any(metric['apiName'] == 'activeUsers' for metric in result['metrics'])
 
 
-async def test_compatibility(server, property_name, monkeypatch):
-    # This API returns the complete field compatibility catalog, even for a pair.
-    monkeypatch.setenv('GA_MCP_MAX_OUTPUT_BYTES', '1048576')
+async def test_compatibility(server, property_name):
+    # Google returns every field, even for a pair; the tool has to stay within its limit.
     result = await call(
         server,
         'ga_check_compatibility',
@@ -73,8 +72,10 @@ async def test_compatibility(server, property_name, monkeypatch):
             'dimensions': [{'name': 'country'}],
             'metrics': [{'name': 'activeUsers'}],
         },
+        response_format='json',
     )
-    assert result['metricCompatibilities']
+    assert result['dimensions'] == {'COMPATIBLE': ['country']}
+    assert result['metrics'] == {'COMPATIBLE': ['activeUsers']}
 
 
 @pytest.mark.parametrize('version', ['v1beta', 'v1alpha'])

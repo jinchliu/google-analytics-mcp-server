@@ -11,8 +11,13 @@ ResponseFormat = Literal['markdown', 'json', 'json_full']
 
 
 def enabled(name: str) -> bool:
-    """Read a boolean GA_MCP setting."""
-    return os.environ.get(f'GA_MCP_{name}', '').lower() in {'1', 'true', 'yes'}
+    """Read a switch; an unknown value is an error, never a silent off."""
+    value = os.environ.get(f'GA_MCP_{name}', '').strip().lower()
+    if value in {'1', 'true', 'yes', 'on'}:
+        return True
+    if value in {'', '0', 'false', 'no', 'off'}:
+        return False
+    raise ToolError(f'GA_MCP_{name} must be 1 or 0, true or false, not {value!r}.')
 
 
 def positive_int(name: str, default: int) -> int:
@@ -31,8 +36,10 @@ def read_only() -> bool:
     return enabled('READ_ONLY')
 
 
-def validate_limits() -> None:
+def validate_settings() -> None:
     """Reject invalid configuration before any request can change remote state."""
+    for switch in ('READ_ONLY', 'ENABLE_CHAT', 'ENABLE_RAW_API'):
+        enabled(switch)
     for key, default in (
         ('MAX_LIST_ITEMS', 1000),
         ('MAX_ROWS', 10000),
