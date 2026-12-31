@@ -115,21 +115,42 @@ async def test_temporary_access_lifecycle(server, property_name, pytestconfig, l
         await execute('clear_batch', current)
         await require_roles(None)
     finally:
-        current = await observe()
-        if current:
-            events = runner.data['cases'][case]['events']
-            last_attempt = next(
-                event for event in reversed(events) if event.get('phase') == 'before'
+        last_step = next(
+            event['step']
+            for event in reversed(runner.data['cases'][case]['events'])
+            if event.get('phase') == 'before'
+        )
+        removed = last_step.removeprefix(f'{level}_').startswith(
+            ('delete_', 'clear_', 'cleanup')
+        )
+        # The list may still show the state from before the last step.
+        for attempt in range(10):
+            if attempt:
+                await asyncio.sleep(1)
+            current = await observe()
+            if (current is None) == removed:
+                break
+        if removed and current:
+            runner.note(
+                case,
+                cleanup_blocked=True,
+                reason='Do not replay a removal whose outcome is unresolved.',
             )
-            step = last_attempt['step']
-            if any(token in step for token in ('delete_', 'clear_', 'cleanup')):
+            pytest.fail(
+                'Removal outcome is unresolved; inspect the journal before further writes.'
+            )
+        if not removed:
+            if current is None:
+                # The grant may exist without being listed. Never report it as removed.
                 runner.note(
                     case,
-                    cleanup_blocked=True,
-                    reason='Do not replay a removal whose outcome is unresolved.',
+                    cleanup_verified=False,
+                    reason=f'{last_step} was sent, but no binding was listed afterwards.',
                 )
                 pytest.fail(
-                    'Removal outcome is unresolved; inspect the journal before further writes.'
+                    f'{last_step} was sent, but no binding was listed afterwards. Check the'
+                    f' direct access of {plan["test_user"]} on {parent} by hand and'
+                    ' remove it if it is there.'
                 )
             await execute('cleanup', current)
             await require_roles(None)
