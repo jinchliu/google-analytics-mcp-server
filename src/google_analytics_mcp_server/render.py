@@ -52,7 +52,12 @@ def grid(columns: list[str], rows: list[list[Any]]) -> str:
     )
 
 
-def result(payload: dict[str, Any], *, markdown: str | None = None) -> CallToolResult:
+NARROW_READ = 'No records or cursor were returned. Narrow the query, choose a compact format, start a new query with a smaller limit, or raise the budget. Keep continuation parameters unchanged where the API requires it.'
+
+
+def result(
+    payload: dict[str, Any], *, markdown: str | None = None, advice: str = NARROW_READ
+) -> CallToolResult:
     """Apply a combined text/structured-content read budget before returning."""
     content = markdown if markdown is not None else json_text(payload)
     structured = payload if markdown is None else None
@@ -62,7 +67,7 @@ def result(payload: dict[str, Any], *, markdown: str | None = None) -> CallToolR
     cap = config.positive_int('MAX_OUTPUT_BYTES', 65536)
     if size > cap:
         raise ToolError(
-            f'Read result is {size} bytes, over GA_MCP_MAX_OUTPUT_BYTES={cap}. No records or cursor were returned. Narrow the query, choose a compact format, start a new query with a smaller limit, or raise the budget. Keep continuation parameters unchanged where the API requires it.'
+            f'Read result is {size} bytes, over GA_MCP_MAX_OUTPUT_BYTES={cap}. {advice}'
         )
     return CallToolResult(
         content=[TextContent(type='text', text=content)], structured_content=structured

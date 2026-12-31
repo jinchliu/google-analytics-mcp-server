@@ -150,3 +150,195 @@ def test_account_ticket_retains_follow_up_url(http):
     result = admin.ga_provision_account_ticket({})
     assert result['terms_of_service_url'].endswith('/synthetic%2Fticket')
     assert result['accountTicketId'] == 'synthetic/ticket'
+
+
+METADATA = {
+    'dimensions': [
+        {
+            'apiName': 'country',
+            'uiName': 'Country',
+            'description': 'Where users are.',
+            'category': 'Geography',
+        },
+        {
+            'apiName': 'itemCategory',
+            'uiName': 'Item category',
+            'description': 'The group of an item.',
+            'category': 'Ecommerce',
+            'deprecatedApiNames': ['oldItemGroup'],
+        },
+    ],
+    'metrics': [
+        {
+            'apiName': 'activeUsers',
+            'uiName': 'Active users',
+            'description': 'People who engaged.',
+            'category': 'User',
+            'type': 'TYPE_INTEGER',
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    'search,expected',
+    [
+        # JSON keys, which every field has.
+        ('category', ['itemCategory']),
+        ('apiName', []),
+        ('uiName', []),
+        ('description', []),
+        ('type', []),
+        # Text of each kind.
+        ('COUNTRY', ['country']),
+        ('ecommerce', ['itemCategory']),
+        ('engaged', ['activeUsers']),
+        ('olditem', ['itemCategory']),
+    ],
+)
+def test_metadata_search_matches_text_and_not_json_keys(search, expected, http):
+    http.queue(METADATA)
+    result = reports.ga_get_metadata(
+        '0', search=search, response_format='json'
+    ).structured_content
+    fields = [*result['dimensions'], *result['metrics']]
+    assert [field['apiName'] for field in fields] == expected
+
+
+def catalog_of(count):
+    """A compatibility answer with the wanted fields among many others."""
+
+    def entry(kind, name, compatibility='COMPATIBLE', **extra):
+        return {
+            f'{kind}Metadata': {
+                'apiName': name,
+                'uiName': name,
+                'description': 'A sentence about this field, as long as they usually are.',
+                'category': 'Other',
+                **extra,
+            },
+            'compatibility': compatibility,
+        }
+
+    return {
+        'dimensionCompatibilities': [
+            entry('dimension', 'country', deprecatedApiNames=['oldCountry']),
+            entry('dimension', 'itemName', 'INCOMPATIBLE'),
+            *(entry('dimension', f'dimension{i}') for i in range(count)),
+        ],
+        'metricCompatibilities': [
+            entry('metric', 'activeUsers', blockedReasons=['NO_COST_METRICS']),
+            entry('metric', 'eventCount'),
+            *(entry('metric', f'metric{i}') for i in range(count)),
+        ],
+    }
+
+
+def compatible(http, body, **arguments):
+    http.queue(catalog_of(300))
+    return reports.ga_check_compatibility(
+        '1', body, response_format='json', **arguments
+    ).structured_content
+
+
+def test_compatibility_returns_the_requested_fields_within_the_default_limit(http):
+    result = compatible(
+        http,
+        {
+            'dimensions': [{'name': 'country'}, {'name': 'itemName'}],
+            'metrics': [{'name': 'activeUsers'}, {'name': 'unknownMetric'}],
+        },
+    )
+    assert result['dimensions'] == {
+        'COMPATIBLE': ['country'],
+        'INCOMPATIBLE': ['itemName'],
+    }
+    assert result['metrics'] == {'COMPATIBLE': ['activeUsers']}
+    assert result['_mcp'] == {
+        'api_version': 'v1beta',
+        'fields_checked_by_google': {'dimensions': 302, 'metrics': 302},
+        'blocked_metrics': {'activeUsers': ['NO_COST_METRICS']},
+        'not_in_response': ['unknownMetric'],
+    }
+    http.queue(catalog_of(300))
+    text = reports.ga_check_compatibility('1', {'dimensions': [{'name': 'country'}]})
+    assert '| dimensions | COMPATIBLE | country |' in text.content[0].text
+    assert 'dimension1' not in text.content[0].text
+
+
+@pytest.mark.parametrize(
+    'body,expected',
+    [
+        ({'dimensions': [{'name': 'oldCountry'}]}, ['country']),
+        (
+            {
+                'dimensions': [
+                    {
+                        'name': 'country',
+                        'dimensionExpression': {
+                            'lowerCase': {'dimensionName': 'country'}
+                        },
+                    }
+                ]
+            },
+            ['country'],
+        ),
+        (
+            {
+                'dimensions': [
+                    {
+                        'name': 'joined',
+                        'dimensionExpression': {
+                            'concatenate': {
+                                'dimensionNames': ['country', 'itemName'],
+                                'delimiter': '-',
+                            }
+                        },
+                    }
+                ],
+                'metrics': [
+                    {'name': 'ratio', 'expression': 'eventCount/(activeUsers*2e3)'}
+                ],
+                'metricFilter': {'filter': {'fieldName': 'ratio'}},
+            },
+            ['country', 'itemName', 'activeUsers', 'eventCount'],
+        ),
+        (
+            {
+                'dimensions': [{'name': 'country'}],
+                'dimensionFilter': {
+                    'notExpression': {
+                        'filter': {
+                            'fieldName': 'itemName',
+                            'stringFilter': {'value': 'dimension1'},
+                        }
+                    }
+                },
+            },
+            ['country', 'itemName'],
+        ),
+    ],
+)
+def test_compatibility_finds_names_in_expressions_and_filters(body, expected, http):
+    result = compatible(http, body)
+    groups = [*result['dimensions'].values(), *result['metrics'].values()]
+    assert sorted(name for names in groups for name in names) == sorted(expected)
+    assert 'not_in_response' not in result['_mcp']
+
+
+def test_compatibility_can_look_for_fields_to_add(http):
+    body = {'dimensions': [{'name': 'country'}]}
+    found = compatible(http, body, search='metric29')
+    assert found['dimensions'] == {}
+    assert len(found['metrics']['COMPATIBLE']) == 11
+    listed = compatible(http, {**body, 'compatibilityFilter': 'COMPATIBLE'})
+    assert len(listed['dimensions']['COMPATIBLE']) == 301
+    assert len(listed['metrics']['COMPATIBLE']) == 302
+    assert http.requests[-1].body['compatibilityFilter'] == 'COMPATIBLE'
+
+
+def test_compatibility_json_full_keeps_the_response(http, monkeypatch):
+    monkeypatch.setenv('GA_MCP_MAX_OUTPUT_BYTES', '1000000')
+    http.queue(catalog_of(1))
+    result = reports.ga_check_compatibility('1', {}, response_format='json_full')
+    assert result.structured_content == catalog_of(1)

@@ -135,7 +135,7 @@ Set these as environment variables in your client's MCP configuration, for examp
 | `GA_MCP_HTTP_TIMEOUT` | 60 | Seconds to wait for each request to Google |
 | `GA_MCP_LOG_LEVEL` | INFO | How much the server logs; logs go to stderr |
 
-Switches also accept `true` or `yes`. Read-only mode wins over the two switches that add tools. The variables for Google credentials are in [Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md#environment-variables).
+Switches also accept `true`, `yes` or `on`. With a value it does not recognize, the server does not start, so a typo cannot leave read-only mode off. Read-only mode wins over the two switches that add tools. The variables for Google credentials are in [Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md#environment-variables).
 
 ## 🛡️ Safety
 

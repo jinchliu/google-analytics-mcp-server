@@ -152,3 +152,42 @@ def test_feature_flags_apply_to_direct_and_raw_dispatch(http, monkeypatch):
             {'userQuery': 'hello'},
         )
     assert not http.requests
+
+
+@pytest.mark.parametrize(
+    'item',
+    [item for item in catalog.methods() if item.path_parameters],
+    ids=lambda item: item.key,
+)
+def test_no_endpoint_accepts_a_query_in_a_resource_name(item, http, full_profile):
+    params, body = wire_input(item)
+    for key in item.path_parameters:
+        params[key] += '?updateMask=*&quotaUser='
+    with pytest.raises(ToolError):
+        client.execute(item, params, body, confirm=True)
+    assert http.requests == []
+
+
+@pytest.mark.parametrize(
+    'name',
+    [
+        'properties/1?updateMask=*&quotaUser=',
+        'properties/1?access_token=synthetic',
+        'properties/1#',
+        'properties/1&x=1',
+        'properties/1%3FupdateMask=*',
+        'properties/1 2',
+        'properties/1\x00',
+        'properties/..',
+    ],
+)
+def test_update_mask_and_confirmation_cannot_be_bypassed_by_a_name(name, http):
+    with pytest.raises(ToolError, match='not a valid resource name'):
+        generic.ga_update(name, {'displayName': 'x'})
+    assert http.requests == []
+
+
+def test_deleting_a_dot_segment_does_not_reach_the_parent(http):
+    with pytest.raises(ToolError, match='not a valid resource name'):
+        generic.ga_delete('properties/1/dataStreams/..', confirm=True)
+    assert http.requests == []

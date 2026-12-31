@@ -109,7 +109,7 @@ def execute(
     confirm: bool = False,
 ) -> dict[str, Any]:
     """Send a validated request; native and raw calls both enter here."""
-    config.validate_limits()
+    config.validate_settings()
     wire_params = dict(params or {})
     policy.guard(item, wire_params, body, confirm)
     available = {
@@ -141,6 +141,8 @@ def execute(
         )
         for k, v in wire_params.items()
     }
+    for key in item.path_parameters:
+        contracts.path_value(wire_params[key], key)
     if body is not None and not item.request_schema:
         raise ToolError(f'{item.id} does not accept a body.')
     if item.request_schema:

@@ -11,6 +11,24 @@ from tests.e2e.sandbox import Sandbox
 
 pytestmark = [pytest.mark.live, pytest.mark.live_write, pytest.mark.anyio]
 
+VIEWER, ANALYST = ['predefinedRoles/viewer'], ['predefinedRoles/analyst']
+# The roles that each step leaves behind; None stands for no binding.
+ROLES_AFTER = {
+    'delete_original': None,
+    'create_viewer': VIEWER,
+    'replace_roles': ANALYST,
+    'clear_roles': None,
+    'batch_create': VIEWER,
+    'batch_update': ANALYST,
+    'batch_delete': None,
+}
+
+
+def has_roles(binding, expected):
+    if expected is None or binding is None:
+        return binding is expected
+    return set(binding['roles']) == set(expected)
+
 
 async def find_binding(server, parent, principal):
     arguments = {
@@ -71,39 +89,57 @@ async def test_property_access_lifecycle_and_restore(
         case, original=original, independent_account_administrator=inherited['name']
     )
 
+    async def settle(expected, attempts=4):
+        """Read until the binding is as expected; a list may still show the old one."""
+        for attempt in range(attempts):
+            if attempt:
+                await asyncio.sleep(1)
+            current = await find_binding(server, property_name, plan['principal'])
+            if has_roles(current, expected):
+                break
+        return current
+
     async def require_roles(expected):
-        current = await find_binding(server, property_name, plan['principal'])
-        if expected is None:
-            assert current is None
-        else:
-            assert current and set(current['roles']) == set(expected)
+        current = await settle(expected)
+        assert has_roles(current, expected)
         runner.note(case, observed_roles=expected)
         return current
 
+    async def run(step, **replacements):
+        result = await runner.execute(server, case, step, **replacements)
+        return result, await require_roles(ROLES_AFTER[step])
+
     try:
-        await runner.execute(server, case, 'delete_original')
-        await require_roles(None)
-        created = await runner.execute(server, case, 'create_viewer')
-        current = await require_roles(['predefinedRoles/viewer'])
+        await run('delete_original')
+        created, current = await run('create_viewer')
         assert current['name'] == created['name']
         replacements = {'$access': current['name']}
-        await runner.execute(server, case, 'replace_roles', **replacements)
-        await require_roles(['predefinedRoles/analyst'])
-        await runner.execute(server, case, 'clear_roles', **replacements)
-        await require_roles(None)
-        created = await runner.execute(server, case, 'batch_create')
-        current = await require_roles(['predefinedRoles/viewer'])
+        await run('replace_roles', **replacements)
+        await run('clear_roles', **replacements)
+        created, current = await run('batch_create')
         assert current['name'] == created['accessBindings'][0]['name']
         replacements = {'$access': current['name']}
-        await runner.execute(server, case, 'batch_update', **replacements)
-        await require_roles(['predefinedRoles/analyst'])
-        await runner.execute(server, case, 'batch_delete', **replacements)
-        await require_roles(None)
+        await run('batch_update', **replacements)
+        await run('batch_delete', **replacements)
     finally:
-        current = await find_binding(server, property_name, plan['principal'])
+        last_step = next(
+            event['step']
+            for event in reversed(runner.data['cases'][case]['events'])
+            if event.get('phase') == 'before'
+        )
+        current = await settle(ROLES_AFTER[last_step], attempts=10)
         if current is None:
             await runner.execute(server, case, 'restore_create')
-        elif set(current['roles']) != set(original['roles']):
+        elif last_step == 'delete_original':
+            # Either nothing was deleted or the list is out of date, and a create
+            # would be wrong in the first case. Never report this as restored.
+            runner.note(case, restored=False, still_listed=current['name'])
+            pytest.fail(
+                f'{last_step} was sent, but the binding is still listed. Check the'
+                f' access of {plan["principal"]} on {property_name} by hand; its'
+                f' original roles are {original["roles"]}.'
+            )
+        elif not has_roles(current, original['roles']):
             await runner.execute(
                 server, case, 'restore_update', **{'$access': current['name']}
             )

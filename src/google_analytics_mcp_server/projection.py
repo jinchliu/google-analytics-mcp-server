@@ -3,7 +3,8 @@
 from typing import Any
 
 SLIM_FIELDS: dict[str, tuple[str, ...]] = {
-    'accounts': ('name', 'displayName', 'regionCode', 'createTime'),
+    # The deletion fields appear only on trashed resources, which show_deleted adds.
+    'accounts': ('name', 'displayName', 'regionCode', 'createTime', 'deleted'),
     'properties': (
         'name',
         'displayName',
@@ -11,6 +12,8 @@ SLIM_FIELDS: dict[str, tuple[str, ...]] = {
         'parent',
         'timeZone',
         'currencyCode',
+        'deleteTime',
+        'expireTime',
     ),
     'customDimensions': ('name', 'parameterName', 'displayName', 'scope'),
     'customMetrics': (
