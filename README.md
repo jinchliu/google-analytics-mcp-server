@@ -1,5 +1,8 @@
 # Google Analytics MCP
 
+[![PyPI](https://img.shields.io/pypi/v/google-analytics-mcp-server)](https://pypi.org/project/google-analytics-mcp-server/)
+[![MCP Registry](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fregistry.modelcontextprotocol.io%2Fv0.1%2Fservers%2Fio.github.jinchliu%252Fgoogle-analytics-mcp-server%2Fversions%2Flatest&query=%24.server.version&prefix=v&label=MCP%20Registry&color=blue)](https://registry.modelcontextprotocol.io/?q=io.github.jinchliu/google-analytics-mcp-server)
+
 🚀🚀🚀 Empower your AI agent with the whole [Google Analytics](https://marketingplatform.google.com/about/analytics/) workflow: explore, report, configure, manage access.
 
 This [MCP](https://modelcontextprotocol.io/) server runs on your computer, connects your AI app to Google Analytics with your own Google account, and covers the full [Admin](https://developers.google.com/analytics/devguides/config/admin/v1) and [Data](https://developers.google.com/analytics/devguides/reporting/data/v1) APIs. It is an alpha release, see [Status and limits](#-status-and-limits).
@@ -37,6 +40,12 @@ This [MCP](https://modelcontextprotocol.io/) server runs on your computer, conne
    ```
 
    Your browser opens. Once the terminal shows how many Google Analytics accounts you can reach and that the Data API is ready, connect your MCP client.
+
+   If your MCP client installed the server from the [MCP Registry](https://registry.modelcontextprotocol.io/), or runs it with `uvx`, you can skip step 3. Put `uvx` in front of the command instead:
+
+   ```bash
+   uvx google-analytics-mcp-server login path/to/client_secret_xxx.json
+   ```
 
 For read-only access, chat, several Google accounts, a team, a service account, gcloud or a client shared with google-tag-manager-mcp, see [Authentication](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/authentication.md).
 
@@ -158,3 +167,6 @@ Restart your MCP client afterwards. Existing gcloud credentials keep working; sw
 ## License
 
 MIT, see [LICENSE](https://github.com/jinchliu/google-analytics-mcp-server/blob/main/LICENSE).
+
+<!-- The MCP Registry reads this line on PyPI to verify who owns the package. -->
+<!-- mcp-name: io.github.jinchliu/google-analytics-mcp-server -->

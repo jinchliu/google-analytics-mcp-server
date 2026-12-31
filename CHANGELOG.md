@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1
+
+### Added
+
+- The server is listed in the [MCP Registry](https://registry.modelcontextprotocol.io/)
+  as `io.github.jinchliu/google-analytics-mcp-server`.
+
+### Changed
+
+- The setup steps in credential errors also give the `uvx` form of the login command,
+  for clients that run the server without installing it.
+
 ## 0.2.0
 
 ### Added

@@ -6,7 +6,7 @@ The [Setup section of the README](../README.md#-setup) covers the usual case. Th
 
 You sign in with an OAuth client of your own. Google's [Personal mode page](https://console.cloud.google.com/auth/overview/personal) creates the client and its Google Cloud project.
 
-`google-analytics-mcp-server login` saves the login in `~/.config/google-analytics-mcp-server/credentials.json`, readable by you alone. The file includes the client, so you can delete the downloaded JSON.
+`google-analytics-mcp-server login` saves the login in `~/.config/google-analytics-mcp-server/credentials.json`, readable by you alone. The file includes the client, so you can delete the downloaded JSON. If your client runs the server with `uvx` and the command is not installed, put `uvx` in front of it here and below.
 
 - **Sign in again:** run `google-analytics-mcp-server login` without a file. It asks for the scopes you granted last time.
 - **Switch to another client:** run `login` with its JSON. The client it replaces is kept in the same folder as `client-<id>.json`, and `login` prints the command that switches back to it.
