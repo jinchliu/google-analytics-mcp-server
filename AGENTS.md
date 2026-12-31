@@ -36,6 +36,7 @@ uv run --isolated --no-project --with dist/*.whl python -I scripts/check_wheel.p
 - Keep the server's stdout for MCP messages and send diagnostics to stderr.
 - `README.md` is for a wide audience: keep it to benefits and steps, for any MCP client. Technical detail goes in `docs/` or `ARCHITECTURE.md`. It is also the PyPI page, so its links are absolute.
 - List a new tool in the table in `README.md`, with a `*` if it requires confirmation.
+- A release needs one version in `pyproject.toml`, `uv.lock`, `server.json` (twice there) and the fallback in `__init__.py`. Pushing the `v*` tag publishes to PyPI, then to the MCP Registry.
 
 ## Real data
 

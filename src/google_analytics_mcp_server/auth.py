@@ -67,6 +67,9 @@ SETUP_HINT = (
     '     step 1 created:\n'
     f'     {ENABLE_API_URL}\n'
     f'  3. Run: {LOGIN_COMMAND} PATH_TO_THAT_JSON\n'
+    # A client that starts the server with uvx puts no command on the PATH.
+    '     If the command is not found, put uvx in front of it:\n'
+    f'     uvx {LOGIN_COMMAND} PATH_TO_THAT_JSON\n'
     'Other ways to sign in, such as a service account:\n'
     'https://github.com/jinchliu/google-analytics-mcp-server/blob/main/docs/'
     'authentication.md'

@@ -92,7 +92,12 @@ def test_missing_credentials_give_the_setup_steps(monkeypatch):
     monkeypatch.setattr(google.auth, 'default', missing)
     with pytest.raises(ToolError) as info:
         auth.credentials()
-    for step in (auth.PERSONAL_MODE_URL, auth.ENABLE_API_URL, auth.LOGIN_COMMAND):
+    for step in (
+        auth.PERSONAL_MODE_URL,
+        auth.ENABLE_API_URL,
+        f'Run: {auth.LOGIN_COMMAND} ',
+        f'uvx {auth.LOGIN_COMMAND} ',
+    ):
         assert step in str(info.value)
 
 

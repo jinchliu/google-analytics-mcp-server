@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jinchliu/google-analytics-mcp-server",
+  "title": "Google Analytics MCP",
+  "description": "A stdio MCP server for Google Analytics with full coverage of the Admin and Data APIs.",
+  "repository": {
+    "url": "https://github.com/jinchliu/google-analytics-mcp-server",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/jinchliu/google-analytics-mcp-server#readme",
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "google-analytics-mcp-server",
+      "version": "0.2.1",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "GA_MCP_READ_ONLY",
+          "description": "Set to true to offer only the tools that read.",
+          "format": "boolean",
+          "default": "false"
+        }
+      ]
+    }
+  ]
+}
