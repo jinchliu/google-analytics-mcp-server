@@ -214,16 +214,31 @@ async def test_account_runner_rejects_unowned_cross_parent_or_repeated_writes(
 
 
 def install_fake(
-    inputs, journal_path, monkeypatch, fail_step=None, failure_mode='after'
+    inputs,
+    journal_path,
+    monkeypatch,
+    fail_step=None,
+    failure_mode='after',
+    lag_step=None,
+    stale_reads=0,
 ):
+    """Fake the access API, whose lists may not show lag_step for a while."""
     state = {'bindings': deepcopy(inputs['bindings']), 'writes': []}
+    outdated = {'bindings': {}, 'reads': 0}
+
+    async def no_wait(seconds):
+        pass
 
     async def fake_call(server, tool_name, **arguments):
         if tool_name == 'ga_get':
             return {'name': PROPERTY, 'parent': ACCOUNT}
         if tool_name == 'ga_list':
+            bindings = state['bindings'][arguments['parent']]
+            if outdated['reads'] and arguments['parent'] in outdated['bindings']:
+                outdated['reads'] -= 1
+                bindings = outdated['bindings'][arguments['parent']]
             return {
-                'accessBindings': deepcopy(state['bindings'][arguments['parent']]),
+                'accessBindings': deepcopy(bindings),
                 '_mcp': {'next_arguments': None},
             }
         assert tool_name == 'ga_manage_access_bindings'
@@ -243,6 +258,8 @@ def install_fake(
             arguments.get('parent') or arguments['name'].split('/accessBindings/')[0]
         )
         entries = state['bindings'][parent]
+        if step == lag_step:
+            outdated.update(bindings={parent: deepcopy(entries)}, reads=stale_reads)
         value = (
             body['requests'][0].get('accessBinding', {})
             if operation.startswith('batch_')
@@ -280,6 +297,7 @@ def install_fake(
 
     monkeypatch.setattr(account_access, 'call', fake_call)
     monkeypatch.setattr(sandbox, 'call', fake_call)
+    monkeypatch.setattr(live, 'asyncio', SimpleNamespace(sleep=no_wait))
     return state
 
 
@@ -339,6 +357,68 @@ async def test_unresolved_removal_is_not_replayed_as_cleanup(
     assert state['bindings'][ACCOUNT][0] == inputs['bindings'][ACCOUNT][0]
     assert state['bindings'][PROPERTY] == inputs['bindings'][PROPERTY]
     assert len(state['bindings'][ACCOUNT]) == 2
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('level', ['account', 'property'])
+@pytest.mark.parametrize(
+    'step,cleanup',
+    [
+        ('create_single', True),
+        ('create_batch', True),
+        ('delete_single', False),
+        ('clear_batch', False),
+    ],
+)
+async def test_cleanup_waits_until_the_list_shows_the_last_write(
+    inputs, tmp_path, monkeypatch, level, step, cleanup
+):
+    _, _, journal, config = await setup_runner(inputs, tmp_path)
+    lag_step = f'{level}_{step}'
+    # The lifecycle gives up after four reads, so the cleanup starts with old data.
+    state = install_fake(inputs, journal, monkeypatch, lag_step=lag_step, stale_reads=8)
+    with pytest.raises(pytest.fail.Exception, match='did not reach expected roles'):
+        await live.test_temporary_access_lifecycle(None, PROPERTY, config, level)
+    assert state['bindings'] == inputs['bindings']
+    last_writes = [lag_step, f'{level}_cleanup'] if cleanup else [lag_step]
+    assert state['writes'][-len(last_writes) :] == last_writes
+    events = json.loads(journal.read_text())['cases'][f'{level}_access_lifecycle'][
+        'events'
+    ]
+    assert events[-1]['cleanup_verified'] is True
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('level', ['account', 'property'])
+@pytest.mark.parametrize(
+    'fake',
+    [
+        {'lag_step': 'create_single', 'stale_reads': 1000},
+        {'fail_step': 'create_single', 'failure_mode': 'before'},
+    ],
+    ids=['never_listed', 'never_applied'],
+)
+async def test_a_grant_that_is_never_listed_is_not_reported_as_removed(
+    inputs, tmp_path, monkeypatch, level, fake
+):
+    _, _, journal, config = await setup_runner(inputs, tmp_path)
+    fake = {
+        key: f'{level}_{value}' if key.endswith('_step') else value
+        for key, value in fake.items()
+    }
+    state = install_fake(inputs, journal, monkeypatch, **fake)
+    with pytest.raises(pytest.fail.Exception, match='by hand') as failure:
+        await live.test_temporary_access_lifecycle(None, PROPERTY, config, level)
+    assert RECIPIENT in str(failure.value)
+    assert inputs['account' if level == 'account' else 'property_name'] in str(
+        failure.value
+    )
+    assert state['writes'] == [f'{level}_create_single']
+    events = json.loads(journal.read_text())['cases'][f'{level}_access_lifecycle'][
+        'events'
+    ]
+    assert not any(event.get('cleanup_verified') for event in events)
+    assert events[-1]['reason']
 
 
 @pytest.mark.anyio
